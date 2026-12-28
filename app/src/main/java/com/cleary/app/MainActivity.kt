@@ -4,11 +4,16 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
@@ -19,6 +24,10 @@ import androidx.compose.ui.Modifier
 import com.cleary.app.data.Deck
 import com.cleary.app.data.DeckType
 import com.cleary.app.data.Folder
+import com.cleary.app.settings.AppSettings
+import com.cleary.app.settings.ThemeMode
+import com.cleary.app.ui.SettingsScreen
+import com.cleary.app.ui.components.AmbientBackground
 import com.cleary.app.ui.theme.ClearyTheme
 import com.cleary.app.ui.BatchAddDecksScreen
 import com.cleary.app.ui.BatchAddFoldersScreen
@@ -34,6 +43,7 @@ import com.cleary.app.ui.ReviewScreen
 
 private sealed class Screen {
     data object FolderList : Screen()
+    data object Settings : Screen()
     data class FolderSettings(val folder: Folder) : Screen()
     data class DeckList(val folder: Folder) : Screen()
     data class DeckSettings(val deck: Deck, val folder: Folder) : Screen()
@@ -48,6 +58,7 @@ private sealed class Screen {
 /** Where the system back button / gesture goes from each screen (null = leave the app). */
 private fun Screen.parent(): Screen? = when (this) {
     Screen.FolderList -> null
+    Screen.Settings -> Screen.FolderList
     is Screen.FolderSettings -> Screen.DeckList(folder)
     is Screen.DeckList -> Screen.FolderList
     is Screen.DeckSettings -> Screen.DeckContent(deck, folder)
@@ -61,15 +72,47 @@ private fun Screen.parent(): Screen? = when (this) {
 
 class MainActivity : ComponentActivity() {
     private val vm: MainViewModel by viewModels()
+    private val settings by lazy { AppSettings(applicationContext) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            ClearyTheme {
-                Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    var screen by remember { mutableStateOf<Screen>(Screen.FolderList) }
+            val dark = when (settings.themeMode) {
+                ThemeMode.SYSTEM -> isSystemInDarkTheme()
+                ThemeMode.LIGHT -> false
+                ThemeMode.DARK -> true
+            }
+            ClearyTheme(darkTheme = dark, glass = settings.frostedGlass) {
+                var screen by remember { mutableStateOf<Screen>(Screen.FolderList) }
 
+                // Status/navigation bar icons must follow the app's theme, not just the system's.
+                DisposableEffect(dark) {
+                    enableEdgeToEdge(
+                        statusBarStyle = if (dark) {
+                            SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                        } else {
+                            SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+                        },
+                        navigationBarStyle = if (dark) {
+                            SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                        } else {
+                            SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+                        }
+                    )
+                    onDispose {}
+                }
+
+                Box(modifier = Modifier.fillMaxSize()) {
+                    AmbientBackground(
+                        session = screen is Screen.Review || screen is Screen.Quiz,
+                        animated = settings.animatedBackground
+                    )
+                    Surface(
+                        modifier = Modifier.fillMaxSize(),
+                        color = Color.Transparent,
+                        contentColor = MaterialTheme.colorScheme.onBackground
+                    ) {
                     val parent = screen.parent()
                     BackHandler(enabled = parent != null) {
                         if (parent != null) screen = parent
@@ -156,6 +199,7 @@ class MainActivity : ComponentActivity() {
                                 onDone = { screen = Screen.DeckList(s.folder) }
                             )
                         }
+                    }
                     }
                 }
             }

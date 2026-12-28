@@ -5,7 +5,8 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -57,7 +58,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
@@ -68,6 +71,8 @@ import androidx.compose.ui.unit.dp
 import com.cleary.app.ui.theme.ClearyColors
 import com.cleary.app.ui.theme.ClearyPillShape
 import com.cleary.app.ui.theme.ClearyRadius
+import com.cleary.app.ui.theme.LocalClearyDark
+import com.cleary.app.ui.theme.LocalClearyGlass
 
 /*
  * Shared building blocks for the Apple-style look:
@@ -80,7 +85,45 @@ import com.cleary.app.ui.theme.ClearyRadius
 /** Secondary text color: readable but quiet, in both light and dark. */
 @Composable
 fun clearyMuted(): Color =
-    if (isSystemInDarkTheme()) ClearyColors.BodyMutedOnDark else ClearyColors.InkMuted48
+    if (LocalClearyDark.current) ClearyColors.BodyMutedOnDark else ClearyColors.InkMuted48
+
+// ---------------------------------------------------------------------------------------------
+// Frosted glass
+// ---------------------------------------------------------------------------------------------
+
+/** Translucent fill only (used for rows inside a group, where borders would double up). */
+@Composable
+fun Modifier.glassFill(shape: Shape): Modifier {
+    val dark = LocalClearyDark.current
+    return if (LocalClearyGlass.current) {
+        clip(shape).background(if (dark) Color.White.copy(alpha = 0.09f) else Color.White.copy(alpha = 0.66f))
+    } else {
+        clip(shape).background(MaterialTheme.colorScheme.surface)
+    }
+}
+
+/** Frosted-glass card: translucent fill plus a thin light-catching border. */
+@Composable
+fun Modifier.glassSurface(shape: Shape): Modifier {
+    val dark = LocalClearyDark.current
+    return if (LocalClearyGlass.current) {
+        val border = if (dark) {
+            Brush.linearGradient(listOf(Color.White.copy(alpha = 0.30f), Color.White.copy(alpha = 0.06f)))
+        } else {
+            Brush.linearGradient(listOf(Color.White.copy(alpha = 0.95f), Color.Black.copy(alpha = 0.07f)))
+        }
+        glassFill(shape).border(1.dp, border, shape)
+    } else {
+        clip(shape).background(MaterialTheme.colorScheme.surface)
+    }
+}
+
+/** Bar color for the top/bottom bars: translucent glass when enabled, solid otherwise. */
+@Composable
+private fun barColor(): Color {
+    val background = MaterialTheme.colorScheme.background
+    return if (LocalClearyGlass.current) background.copy(alpha = 0.72f) else background
+}
 
 // ---------------------------------------------------------------------------------------------
 // Top bar + screen scaffolds
@@ -98,9 +141,9 @@ fun ClearyTopBar(
     onBack: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {}
 ) {
-    val background = MaterialTheme.colorScheme.background
+    val solid = barColor()
     val container by animateColorAsState(
-        targetValue = if (collapsed) background.copy(alpha = 0.94f) else background,
+        targetValue = if (collapsed) solid else Color.Transparent,
         label = "topBarContainer"
     )
     val titleAlpha by animateFloatAsState(
@@ -158,7 +201,8 @@ fun ClearyListScreen(
 
     Scaffold(
         modifier = modifier,
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onBackground,
         topBar = { ClearyTopBar(title = title, collapsed = collapsed, onBack = onBack, actions = actions) },
         bottomBar = bottomBar
     ) { padding ->
@@ -184,7 +228,8 @@ fun ClearyPlainScreen(
 ) {
     Scaffold(
         modifier = modifier,
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onBackground,
         topBar = { ClearyTopBar(title = title, collapsed = true, onBack = onBack, actions = actions) }
     ) { padding ->
         Column(
@@ -206,7 +251,7 @@ fun ClearyActionBar(content: @Composable ColumnScope.() -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.background)
+            .background(barColor())
             .navigationBarsPadding()
             .padding(horizontal = 16.dp, vertical = 12.dp),
         content = content
@@ -270,8 +315,7 @@ fun GroupCard(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
-            .clip(RoundedCornerShape(ClearyRadius.lg))
-            .background(MaterialTheme.colorScheme.surface),
+            .glassSurface(RoundedCornerShape(ClearyRadius.lg)),
         content = content
     )
 }
@@ -309,8 +353,7 @@ fun <T> LazyListScope.groupedItems(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
-                .clip(shape)
-                .background(MaterialTheme.colorScheme.surface)
+                .glassFill(shape)
         ) {
             row(item)
             if (!last) GroupDivider(start = dividerStart)
@@ -512,6 +555,13 @@ fun ClearyTextField(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default
 ) {
     val scheme = MaterialTheme.colorScheme
+    val fieldFill = if (!LocalClearyGlass.current) {
+        scheme.surface
+    } else if (LocalClearyDark.current) {
+        Color.White.copy(alpha = 0.07f)
+    } else {
+        Color.White.copy(alpha = 0.60f)
+    }
     val placeholderSlot: (@Composable () -> Unit)? =
         if (placeholder != null) {
             { Text(placeholder) }
@@ -530,10 +580,47 @@ fun ClearyTextField(
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = scheme.primary,
             unfocusedBorderColor = scheme.outline,
-            focusedContainerColor = scheme.surface,
-            unfocusedContainerColor = scheme.surface
+            focusedContainerColor = fieldFill,
+            unfocusedContainerColor = fieldFill
         )
     )
+}
+
+/** iOS-style segmented control: a pill track with a raised pill under the selected option. */
+@Composable
+fun SegmentedControl(
+    options: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(ClearyPillShape)
+            .background(scheme.onSurface.copy(alpha = 0.08f))
+            .padding(3.dp)
+    ) {
+        options.forEachIndexed { index, label ->
+            val selected = index == selectedIndex
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(ClearyPillShape)
+                    .background(if (selected) scheme.surface else Color.Transparent)
+                    .clickable { onSelect(index) }
+                    .padding(vertical = 9.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    label,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = if (selected) scheme.onSurface else clearyMuted()
+                )
+            }
+        }
+    }
 }
 
 /** Borderless text field meant to sit inside a GroupCard (like a Settings "Name" row). */

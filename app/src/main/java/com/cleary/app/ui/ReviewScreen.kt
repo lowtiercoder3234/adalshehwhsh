@@ -43,6 +43,7 @@ import com.cleary.app.ui.components.ClearyProgressBar
 import com.cleary.app.ui.components.PillButton
 import com.cleary.app.ui.components.PillKind
 import com.cleary.app.ui.components.clearyMuted
+import com.cleary.app.ui.components.glassSurface
 import com.cleary.app.ui.theme.ClearyColors
 import com.cleary.app.ui.theme.ClearyPillShape
 import com.cleary.app.ui.theme.ClearyRadius
@@ -123,8 +124,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.ReviewCardContent(
         modifier = Modifier
             .fillMaxWidth()
             .weight(1f)
-            .clip(RoundedCornerShape(ClearyRadius.lg))
-            .background(MaterialTheme.colorScheme.surface)
+            .glassSurface(RoundedCornerShape(ClearyRadius.xl))
             .clickable(enabled = !showBack, onClick = onFlip)
             .padding(24.dp)
     ) {

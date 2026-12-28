@@ -5,6 +5,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.Color
 
 /**
@@ -76,16 +78,28 @@ private val ClearyDarkColors = darkColorScheme(
     onError = ClearyColors.SurfaceBlack
 )
 
+/** True when the app is currently drawing its dark scheme (which can differ from the system setting). */
+val LocalClearyDark = compositionLocalOf { false }
+
+/** True when cards should be drawn as translucent frosted glass instead of solid surfaces. */
+val LocalClearyGlass = compositionLocalOf { true }
+
 @Composable
 fun ClearyTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
+    glass: Boolean = true,
     content: @Composable () -> Unit
 ) {
     val colorScheme = if (darkTheme) ClearyDarkColors else ClearyLightColors
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = ClearyTypography,
-        shapes = ClearyShapes,
-        content = content
-    )
+    CompositionLocalProvider(
+        LocalClearyDark provides darkTheme,
+        LocalClearyGlass provides glass
+    ) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = ClearyTypography,
+            shapes = ClearyShapes,
+            content = content
+        )
+    }
 }

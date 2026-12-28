@@ -2,6 +2,7 @@ package com.cleary.app.ui
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -30,7 +31,8 @@ fun FolderListScreen(
     vm: MainViewModel,
     onOpenFolder: (Folder) -> Unit,
     onOpenFolderSettings: (Folder) -> Unit,
-    onBatchAddFolders: () -> Unit
+    onBatchAddFolders: () -> Unit,
+    onOpenSettings: () -> Unit
 ) {
     val folders by vm.observeFolders().collectAsState(initial = emptyList())
     var showAddMenu by remember { mutableStateOf(false) }
@@ -40,6 +42,9 @@ fun FolderListScreen(
     ClearyListScreen(
         title = "Folders",
         actions = {
+            IconButton(onClick = onOpenSettings) {
+                Icon(Icons.Default.Settings, contentDescription = "Settings")
+            }
             IconButton(onClick = { showAddMenu = true }) {
                 Icon(Icons.Default.Add, contentDescription = "Add")
             }

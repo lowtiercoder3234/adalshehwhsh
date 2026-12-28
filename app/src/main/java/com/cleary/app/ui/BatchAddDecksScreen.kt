@@ -34,6 +34,7 @@ import com.cleary.app.ui.components.ClearyPlainScreen
 import com.cleary.app.ui.components.ClearyTextField
 import com.cleary.app.ui.components.PillButton
 import com.cleary.app.ui.components.clearyMuted
+import com.cleary.app.ui.components.glassSurface
 import com.cleary.app.ui.theme.ClearyRadius
 
 private val sampleBatchDeckText = """
@@ -134,8 +135,7 @@ internal fun CodeBlock(text: String) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(ClearyRadius.md))
-            .background(MaterialTheme.colorScheme.surface)
+            .glassSurface(RoundedCornerShape(ClearyRadius.md))
             .padding(12.dp)
     ) {
         Text(

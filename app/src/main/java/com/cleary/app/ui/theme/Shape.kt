@@ -11,6 +11,7 @@ object ClearyRadius {
     val sm = 8.dp
     val md = 11.dp
     val lg = 18.dp
+    val xl = 24.dp // hero cards (review card, quiz question)
     // "pill" is expressed as RoundedCornerShape(percent = 50) below, not a fixed dp value —
     // it always reads as a full stadium/capsule whatever the element's height.
 }
