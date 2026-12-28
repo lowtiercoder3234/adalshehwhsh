@@ -13,5 +13,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "AnkiKlon"
+rootProject.name = "Cleary"
 include(":app")

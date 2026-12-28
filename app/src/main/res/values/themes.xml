@@ -1,3 +1,3 @@
 <resources>
-    <style name="Theme.AnkiKlon" parent="android:Theme.Material.Light.NoActionBar" />
+    <style name="Theme.Cleary" parent="android:Theme.Material.Light.NoActionBar" />
 </resources>

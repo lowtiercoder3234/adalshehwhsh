@@ -1,2 +1,2 @@
 # Add project specific ProGuard rules here.
--keep class com.ankiklon.app.data.** { *; }
+-keep class com.cleary.app.data.** { *; }

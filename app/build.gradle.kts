@@ -5,11 +5,11 @@ plugins {
 }
 
 android {
-    namespace = "com.ankiklon.app"
+    namespace = "com.cleary.app"
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.ankiklon.app"
+        applicationId = "com.cleary.app"
         minSdk = 24
         targetSdk = 34
         versionCode = 1
@@ -59,7 +59,6 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.6")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.6")
-    implementation("androidx.navigation:navigation-compose:2.8.1")
 
     implementation("androidx.room:room-runtime:2.6.1")
     implementation("androidx.room:room-ktx:2.6.1")
