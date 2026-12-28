@@ -62,6 +62,8 @@ fun QuizScreen(
     var selectedIndex by remember { mutableStateOf<Int?>(null) }
     var totalAnswered by remember { mutableStateOf(0) }
     var correctCount by remember { mutableStateOf(0) }
+    // Bumped every time a question is shown, so each showing gets its own random choice order.
+    var presentation by remember { mutableStateOf(0) }
 
     LaunchedEffect(deck.id) {
         val due = vm.getDueQuestions(deck.id)
@@ -94,8 +96,12 @@ fun QuizScreen(
                 val progress = if (initialSize > 0) totalAnswered.toFloat() / initialSize else 0f
                 ClearyProgressBar(progress)
                 Spacer(Modifier.height(16.dp))
+                // The answer stays tied to the choice itself (its index in the stored list), never to
+                // its position on screen, so shuffling can't change which choice is correct.
+                val order = remember(current.id, presentation) { current.options.indices.shuffled() }
                 QuizQuestionContent(
                     question = current,
+                    order = order,
                     selectedIndex = selectedIndex,
                     onSelect = { index ->
                         if (selectedIndex == null) {
@@ -108,6 +114,7 @@ fun QuizScreen(
                     },
                     onNext = {
                         selectedIndex = null
+                        presentation += 1
                         queue = currentQueue.drop(1)
                     }
                 )
@@ -119,6 +126,7 @@ fun QuizScreen(
 @Composable
 private fun ColumnScope.QuizQuestionContent(
     question: Question,
+    order: List<Int>,
     selectedIndex: Int?,
     onSelect: (Int) -> Unit,
     onNext: () -> Unit
@@ -142,14 +150,16 @@ private fun ColumnScope.QuizQuestionContent(
 
         Spacer(Modifier.height(4.dp))
 
-        question.options.forEachIndexed { index, optionText ->
+        // `position` is where the choice is drawn (and its letter); `optionIndex` is which stored
+        // choice it is. Selection and correctness always use `optionIndex`.
+        order.forEachIndexed { position, optionIndex ->
             QuizOptionRow(
-                letter = ('A' + index).toString(),
-                text = optionText,
-                isSelected = selectedIndex == index,
-                isCorrectOption = index == question.correctOptionIndex,
+                letter = ('A' + position).toString(),
+                text = question.options[optionIndex],
+                isSelected = selectedIndex == optionIndex,
+                isCorrectOption = optionIndex == question.correctOptionIndex,
                 revealed = selectedIndex != null,
-                onClick = { onSelect(index) }
+                onClick = { onSelect(optionIndex) }
             )
         }
     }

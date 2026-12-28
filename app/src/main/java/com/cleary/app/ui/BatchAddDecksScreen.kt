@@ -1,177 +1,161 @@
 package com.cleary.app.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.cleary.app.MainViewModel
-import com.cleary.app.batch.BatchFormat
+import com.cleary.app.batch.CardDraft
+import com.cleary.app.batch.DeckDraft
+import com.cleary.app.batch.QuestionDraft
+import com.cleary.app.batch.removedAt
+import com.cleary.app.batch.replacedAt
 import com.cleary.app.data.DeckType
 import com.cleary.app.data.Folder
-import com.cleary.app.ui.components.ClearyPlainScreen
+import com.cleary.app.ui.components.ClearyActionBar
+import com.cleary.app.ui.components.ClearyListScreen
 import com.cleary.app.ui.components.ClearyTextField
 import com.cleary.app.ui.components.PillButton
-import com.cleary.app.ui.components.clearyMuted
-import com.cleary.app.ui.components.glassSurface
-import com.cleary.app.ui.theme.ClearyRadius
+import com.cleary.app.ui.components.SegmentedControl
 
-private val sampleBatchDeckText = """
-    [Deck: Spanish Basics | Type: card]
-    Hello::Hola
-    Goodbye::Adiós
-
-    [Deck: Spanish Grammar Quiz | Type: quiz]
-    Q: Which word means "the" (masculine, singular) in Spanish?
-    A) la
-    B) el
-    C) los
-    D) las
-    ANSWER: B
-""".trimIndent()
-
+/**
+ * Create several decks at once. Each deck is a card with a name, a type (cards or quiz) and its own
+ * list of entries, every one a set of boxes. Decks with nothing typed in them are skipped.
+ */
 @Composable
 fun BatchAddDecksScreen(
     vm: MainViewModel,
     folder: Folder,
     onDone: () -> Unit
 ) {
-    var text by remember { mutableStateOf("") }
-    var showGuide by remember { mutableStateOf(false) }
-    val result = remember(text) { BatchFormat.parseDeckBatch(text) }
+    var decks by rememberSaveable { mutableStateOf(listOf(DeckDraft())) }
+    val ready = decks.filter { !it.isBlank() }
+    val hasProblem = ready.any { it.hasProblem() }
 
-    ClearyPlainScreen(title = "Batch Add Decks", onBack = onDone) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                "Creates new decks (with their cards or questions) in \"${folder.name}\".",
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.bodyMedium,
-                color = clearyMuted()
-            )
-            TextButton(onClick = { showGuide = !showGuide }) { Text(if (showGuide) "Hide format" else "Show format") }
-        }
-
-        if (showGuide) {
-            CodeBlock(sampleBatchDeckText)
-            Spacer(Modifier.height(8.dp))
-        }
-
-        ClearyTextField(
-            value = text,
-            onValueChange = { text = it },
-            label = "Deck batch text",
-            placeholder = sampleBatchDeckText,
-            modifier = Modifier.fillMaxWidth().weight(1f)
-        )
-
-        Spacer(Modifier.height(12.dp))
-
-        if (result.issues.isNotEmpty()) {
-            IssueBox(count = result.issues.size, messages = result.issues.map { it.message })
-            Spacer(Modifier.height(8.dp))
-        }
-
-        if (result.items.isNotEmpty()) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    "Will create ${result.items.size} deck${if (result.items.size == 1) "" else "s"}",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-                result.items.take(3).forEach { deck ->
-                    val count = if (deck.type == DeckType.CARD) deck.cards.size else deck.questions.size
+    ClearyListScreen(
+        title = "Batch Add Decks",
+        subtitle = "New decks go into \"${folder.name}\"",
+        onBack = onDone,
+        bottomBar = {
+            ClearyActionBar {
+                if (hasProblem) {
                     Text(
-                        "${deck.name} · ${deck.type.name.lowercase()} · $count item${if (count == 1) "" else "s"}",
+                        "Fix the highlighted boxes to continue.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = clearyMuted()
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(bottom = 8.dp)
                     )
                 }
-                if (result.items.size > 3) {
-                    Text(
-                        "and ${result.items.size - 3} more",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = clearyMuted()
+                PillButton(
+                    text = "Create ${ready.size} deck${if (ready.size == 1) "" else "s"}",
+                    onClick = {
+                        vm.addDeckBatch(folder.id, ready.map { it.toParsed() }, folder.defaultScoringEnabled)
+                        onDone()
+                    },
+                    enabled = ready.isNotEmpty() && !hasProblem
+                )
+            }
+        }
+    ) {
+        decks.forEachIndexed { deckIndex, deck ->
+            item(key = "deck-$deckIndex") {
+                EntryCard(
+                    title = "Deck ${deckIndex + 1}",
+                    topSpacing = if (deckIndex == 0) 0.dp else 24.dp,
+                    onRemove = if (decks.size > 1) {
+                        { decks = decks.removedAt(deckIndex) }
+                    } else {
+                        null
+                    }
+                ) {
+                    ClearyTextField(
+                        value = deck.name,
+                        onValueChange = { value -> decks = decks.replacedAt(deckIndex) { it.copy(name = value) } },
+                        label = "Deck name",
+                        singleLine = true,
+                        isError = deck.nameProblem() != null,
+                        supportingText = deck.nameProblem(),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    SegmentedControl(
+                        options = listOf("Cards", "Quiz"),
+                        selectedIndex = if (deck.type == DeckType.CARD) 0 else 1,
+                        onSelect = { index ->
+                            val type = if (index == 0) DeckType.CARD else DeckType.QUIZ
+                            decks = decks.replacedAt(deckIndex) { it.copy(type = type) }
+                        }
                     )
                 }
             }
-            Spacer(Modifier.height(12.dp))
+
+            if (deck.type == DeckType.CARD) {
+                deck.cards.forEachIndexed { cardIndex, card ->
+                    item(key = "deck-$deckIndex-card-$cardIndex") {
+                        EntryCard(
+                            title = "Card ${cardIndex + 1}",
+                            topSpacing = 10.dp,
+                            onRemove = if (deck.cards.size > 1) {
+                                {
+                                    decks = decks.replacedAt(deckIndex) { it.copy(cards = it.cards.removedAt(cardIndex)) }
+                                }
+                            } else {
+                                null
+                            }
+                        ) {
+                            CardEntryFields(card) { updated ->
+                                decks = decks.replacedAt(deckIndex) {
+                                    it.copy(cards = it.cards.replacedAt(cardIndex) { updated })
+                                }
+                            }
+                        }
+                    }
+                }
+                item(key = "deck-$deckIndex-add") {
+                    AddEntryButton("Add card", topSpacing = 10.dp) {
+                        decks = decks.replacedAt(deckIndex) { it.copy(cards = it.cards + CardDraft()) }
+                    }
+                }
+            } else {
+                deck.questions.forEachIndexed { questionIndex, question ->
+                    item(key = "deck-$deckIndex-question-$questionIndex") {
+                        EntryCard(
+                            title = "Question ${questionIndex + 1}",
+                            topSpacing = 10.dp,
+                            onRemove = if (deck.questions.size > 1) {
+                                {
+                                    decks = decks.replacedAt(deckIndex) {
+                                        it.copy(questions = it.questions.removedAt(questionIndex))
+                                    }
+                                }
+                            } else {
+                                null
+                            }
+                        ) {
+                            QuestionEntryFields(question) { updated ->
+                                decks = decks.replacedAt(deckIndex) {
+                                    it.copy(questions = it.questions.replacedAt(questionIndex) { updated })
+                                }
+                            }
+                        }
+                    }
+                }
+                item(key = "deck-$deckIndex-add") {
+                    AddEntryButton("Add question", topSpacing = 10.dp) {
+                        decks = decks.replacedAt(deckIndex) { it.copy(questions = it.questions + QuestionDraft()) }
+                    }
+                }
+            }
         }
 
-        PillButton(
-            text = "Create ${result.items.size} deck${if (result.items.size == 1) "" else "s"}",
-            onClick = {
-                vm.addDeckBatch(folder.id, result.items, folder.defaultScoringEnabled)
-                onDone()
-            },
-            enabled = result.items.isNotEmpty()
-        )
-    }
-}
-
-/** Monospace sample text in a soft rounded box. */
-@Composable
-internal fun CodeBlock(text: String) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .glassSurface(RoundedCornerShape(ClearyRadius.md))
-            .padding(12.dp)
-    ) {
-        Text(
-            text,
-            style = MaterialTheme.typography.bodySmall,
-            fontFamily = FontFamily.Monospace,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-    }
-}
-
-/** Red-tinted box listing lines the parser couldn't understand. */
-@Composable
-internal fun IssueBox(count: Int, messages: List<String>) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(ClearyRadius.md))
-            .background(MaterialTheme.colorScheme.errorContainer)
-            .padding(12.dp)
-    ) {
-        Text(
-            "Couldn't parse $count item${if (count == 1) "" else "s"}",
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.onErrorContainer
-        )
-        Column(
-            modifier = Modifier.heightIn(max = 96.dp).verticalScroll(rememberScrollState())
-        ) {
-            messages.forEach { message ->
-                Text(
-                    "• $message",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onErrorContainer
-                )
-            }
+        item(key = "add-deck") {
+            AddEntryButton("Add another deck", topSpacing = 24.dp) { decks = decks + DeckDraft() }
         }
     }
 }

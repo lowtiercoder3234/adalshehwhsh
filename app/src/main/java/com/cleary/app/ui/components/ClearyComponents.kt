@@ -253,6 +253,7 @@ fun ClearyActionBar(content: @Composable ColumnScope.() -> Unit) {
             .fillMaxWidth()
             .background(barColor())
             .navigationBarsPadding()
+            .imePadding()
             .padding(horizontal = 16.dp, vertical = 12.dp),
         content = content
     )
@@ -552,6 +553,8 @@ fun ClearyTextField(
     modifier: Modifier = Modifier,
     placeholder: String? = null,
     singleLine: Boolean = false,
+    isError: Boolean = false,
+    supportingText: String? = null,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -568,12 +571,20 @@ fun ClearyTextField(
         } else {
             null
         }
+    val supportingSlot: (@Composable () -> Unit)? =
+        if (supportingText != null) {
+            { Text(supportingText) }
+        } else {
+            null
+        }
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
         modifier = modifier,
         label = { Text(label) },
         placeholder = placeholderSlot,
+        supportingText = supportingSlot,
+        isError = isError,
         singleLine = singleLine,
         keyboardOptions = keyboardOptions,
         shape = RoundedCornerShape(ClearyRadius.md),

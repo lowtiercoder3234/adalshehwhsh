@@ -86,7 +86,7 @@ fun QuestionListScreen(
                 ClearyRow(
                     title = question.questionText,
                     subtitle = if (correctText != null) {
-                        "Answer: ${('A' + question.correctOptionIndex)}) $correctText"
+                        "Answer: $correctText · ${question.options.size} choices"
                     } else {
                         null
                     },

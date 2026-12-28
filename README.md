@@ -40,44 +40,32 @@ for the implementation, and `ui/components/` for the reusable pieces (`ClearyFab
 
 ## Batch add
 
-Two levels of batch add, both reachable from the "+" button:
+Batch add is a form: every item is a set of fill-in boxes, and you can add as many items as you like
+before saving. Boxes you leave completely empty are skipped; a half-filled item is highlighted and
+blocks saving until it's fixed.
 
 **From the home screen (folder list):**
 - *New Folder* — create one folder by name.
-- *Batch Add Folders* — paste a list of names, one folder per line, and create them all at once.
+- *Batch Add Folders* — one box per folder name; "Add another folder" for more.
 
 **Inside a folder (deck list):**
 - *New Deck* — create a single card deck or quiz deck.
-- *Batch Add Decks* — paste text to create several new decks (with their cards/questions) in one
-  go, using deck headers:
-  ```
-  [Deck: Spanish Basics | Type: card]
-  Hello::Hola
-  Goodbye::Adiós
+- *Batch Add Decks* — each deck has a name box, a Cards/Quiz switch and its own entries.
+- *Batch Add to Existing Deck* — pick a deck, then fill in entries that match its type.
 
-  [Deck: Spanish Grammar Quiz | Type: quiz]
-  Q: Which word means "the" (masculine, singular) in Spanish?
-  A) la
-  B) el
-  C) los
-  D) las
-  ANSWER: B
-  ```
-- *Batch Add to Existing Deck* — pick a deck you already have, then paste content in the matching
-  format (card or quiz) to append to it.
+### Card entries
+Two boxes: **Front** and **Back**.
 
-### Card format
-One card per line: `Front text::Back text`
-
-### Quiz format
-One question per block, blocks separated by a blank line:
+### Quiz entries
+Two boxes: **Question** and **Choices**. Write the choices separated by commas, optionally inside
+`<` `>`, and put `*` after the correct one:
 ```
-Q: Question text
-A) First option
-B) Second option
-C) Third option
-ANSWER: B
+<Madrid, Paris*, Rome, Lisbon>
 ```
+No letters in the box — the quiz adds A, B, C... itself, and shuffles the order of the choices
+every time a question is shown. The correct answer is tied to the choice, not its position.
+To use a literal comma, `*`, `<` or `>` inside a choice, put a backslash before it (`\,`).
+
 
 ## Build
 
