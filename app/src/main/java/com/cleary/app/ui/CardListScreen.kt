@@ -1,21 +1,36 @@
 package com.cleary.app.ui
 
-import com.cleary.app.ui.components.ClearyFab
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
 import androidx.compose.ui.unit.dp
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import com.cleary.app.MainViewModel
 import com.cleary.app.data.Deck
+import com.cleary.app.ui.components.ClearyActionBar
+import com.cleary.app.ui.components.ClearyListScreen
+import com.cleary.app.ui.components.ClearyRow
+import com.cleary.app.ui.components.ClearyTextField
+import com.cleary.app.ui.components.EmptyState
+import com.cleary.app.ui.components.PillButton
+import com.cleary.app.ui.components.clearyMuted
+import com.cleary.app.ui.components.groupedItems
+import androidx.compose.foundation.layout.fillMaxWidth
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CardListScreen(
     vm: MainViewModel,
@@ -30,64 +45,48 @@ fun CardListScreen(
     var front by remember { mutableStateOf("") }
     var back by remember { mutableStateOf("") }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(deck.name) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                },
-                actions = {
-                    IconButton(onClick = onOpenDeckSettings) {
-                        Icon(Icons.Default.Settings, contentDescription = "Deck settings")
-                    }
-                }
-            )
-        },
-        floatingActionButton = {
-            ClearyFab(onClick = { showAddDialog = true }) {
+    ClearyListScreen(
+        title = deck.name,
+        subtitle = "${cards.size} card${if (cards.size == 1) "" else "s"}",
+        onBack = onBack,
+        actions = {
+            IconButton(onClick = onOpenDeckSettings) {
+                Icon(Icons.Default.Settings, contentDescription = "Deck settings")
+            }
+            IconButton(onClick = { showAddDialog = true }) {
                 Icon(Icons.Default.Add, contentDescription = "Add card")
             }
-        }
-    ) { padding ->
-        Column(modifier = Modifier.fillMaxSize().padding(padding)) {
-            Button(
-                onClick = onStartReview,
-                enabled = dueCount > 0,
-                modifier = Modifier.fillMaxWidth().padding(12.dp)
-            ) {
-                Text(if (dueCount > 0) "Start review ($dueCount due)" else "No cards due")
+        },
+        bottomBar = {
+            ClearyActionBar {
+                PillButton(
+                    text = if (dueCount > 0) "Start review · $dueCount due" else "No cards due",
+                    onClick = onStartReview,
+                    enabled = dueCount > 0
+                )
             }
-
-            if (cards.isEmpty()) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("No cards yet in this deck.")
-                }
-            } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(cards, key = { it.id }) { card ->
-                        Card(modifier = Modifier.fillMaxWidth()) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(16.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(card.front, style = MaterialTheme.typography.bodyLarge)
-                                    Text(card.back, style = MaterialTheme.typography.bodyMedium)
-                                }
-                                IconButton(onClick = { vm.deleteCard(card) }) {
-                                    Icon(Icons.Default.Delete, contentDescription = "Delete card")
-                                }
-                            }
+        }
+    ) {
+        if (cards.isEmpty()) {
+            item(key = "__empty") {
+                EmptyState(
+                    title = "No cards yet",
+                    message = "Add your first card with the + button.",
+                    actionLabel = "New card",
+                    onAction = { showAddDialog = true }
+                )
+            }
+        } else {
+            groupedItems(cards, key = { it.id }) { card ->
+                ClearyRow(
+                    title = card.front,
+                    subtitle = card.back,
+                    trailing = {
+                        IconButton(onClick = { vm.deleteCard(card) }) {
+                            Icon(Icons.Default.Delete, contentDescription = "Delete card", tint = clearyMuted())
                         }
                     }
-                }
+                )
             }
         }
     }
@@ -97,9 +96,9 @@ fun CardListScreen(
             onDismissRequest = { showAddDialog = false },
             title = { Text("New card") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = front, onValueChange = { front = it }, label = { Text("Front") })
-                    OutlinedTextField(value = back, onValueChange = { back = it }, label = { Text("Back") })
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    ClearyTextField(value = front, onValueChange = { front = it }, label = "Front", modifier = Modifier.fillMaxWidth())
+                    ClearyTextField(value = back, onValueChange = { back = it }, label = "Back", modifier = Modifier.fillMaxWidth())
                 }
             },
             confirmButton = {

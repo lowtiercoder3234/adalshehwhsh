@@ -1,21 +1,30 @@
 package com.cleary.app.ui
 
-import com.cleary.app.ui.components.ClearyFab
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
 import com.cleary.app.MainViewModel
 import com.cleary.app.data.Folder
+import com.cleary.app.ui.components.Chevron
+import com.cleary.app.ui.components.ClearyListScreen
+import com.cleary.app.ui.components.ClearyRow
+import com.cleary.app.ui.components.ClearyTextField
+import com.cleary.app.ui.components.EmptyState
+import com.cleary.app.ui.components.FolderIcon
+import com.cleary.app.ui.components.IconTile
+import com.cleary.app.ui.components.groupedItems
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FolderListScreen(
     vm: MainViewModel,
@@ -28,32 +37,31 @@ fun FolderListScreen(
     var showNewFolderDialog by remember { mutableStateOf(false) }
     var newFolderName by remember { mutableStateOf("") }
 
-    Scaffold(
-        topBar = { TopAppBar(title = { Text("Cleary") }) },
-        floatingActionButton = {
-            ClearyFab(onClick = { showAddMenu = true }) {
+    ClearyListScreen(
+        title = "Folders",
+        actions = {
+            IconButton(onClick = { showAddMenu = true }) {
                 Icon(Icons.Default.Add, contentDescription = "Add")
             }
         }
-    ) { padding ->
+    ) {
         if (folders.isEmpty()) {
-            Box(modifier = Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                Text("No folders yet. Tap + to create one.")
+            item(key = "__empty") {
+                EmptyState(
+                    title = "No folders yet",
+                    message = "Folders keep your decks organized. Create one to get started.",
+                    actionLabel = "New folder",
+                    onAction = { showNewFolderDialog = true }
+                )
             }
         } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize().padding(padding),
-                contentPadding = PaddingValues(12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                items(folders, key = { it.id }) { folder ->
-                    FolderRow(
-                        vm = vm,
-                        folder = folder,
-                        onClick = { onOpenFolder(folder) },
-                        onSettings = { onOpenFolderSettings(folder) }
-                    )
-                }
+            groupedItems(folders, key = { it.id }, dividerStart = 68.dp) { folder ->
+                FolderRow(
+                    vm = vm,
+                    folder = folder,
+                    onClick = { onOpenFolder(folder) },
+                    onLongClick = { onOpenFolderSettings(folder) }
+                )
             }
         }
     }
@@ -74,10 +82,10 @@ fun FolderListScreen(
             onDismissRequest = { showNewFolderDialog = false },
             title = { Text("New folder") },
             text = {
-                OutlinedTextField(
+                ClearyTextField(
                     value = newFolderName,
                     onValueChange = { newFolderName = it },
-                    label = { Text("Folder name") },
+                    label = "Folder name",
                     singleLine = true
                 )
             },
@@ -96,21 +104,15 @@ fun FolderListScreen(
 }
 
 @Composable
-private fun FolderRow(vm: MainViewModel, folder: Folder, onClick: () -> Unit, onSettings: () -> Unit) {
+private fun FolderRow(vm: MainViewModel, folder: Folder, onClick: () -> Unit, onLongClick: () -> Unit) {
     val deckCount by vm.observeDeckCount(folder.id).collectAsState(initial = 0)
 
-    Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(folder.name, style = MaterialTheme.typography.titleMedium)
-                Text("$deckCount deck${if (deckCount == 1) "" else "s"}", style = MaterialTheme.typography.bodySmall)
-            }
-            IconButton(onClick = onSettings) {
-                Icon(Icons.Default.Settings, contentDescription = "Folder settings")
-            }
-        }
-    }
+    ClearyRow(
+        title = folder.name,
+        subtitle = "$deckCount deck${if (deckCount == 1) "" else "s"}",
+        leading = { IconTile(FolderIcon) },
+        trailing = { Chevron() },
+        onClick = onClick,
+        onLongClick = onLongClick
+    )
 }

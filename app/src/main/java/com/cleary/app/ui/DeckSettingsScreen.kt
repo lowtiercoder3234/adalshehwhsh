@@ -1,19 +1,32 @@
 package com.cleary.app.ui
 
-import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.cleary.app.MainViewModel
 import com.cleary.app.data.Deck
 import com.cleary.app.data.DeckType
+import com.cleary.app.ui.components.ClearyListScreen
+import com.cleary.app.ui.components.ClearyRow
+import com.cleary.app.ui.components.GroupCard
+import com.cleary.app.ui.components.GroupDivider
+import com.cleary.app.ui.components.GroupTextField
+import com.cleary.app.ui.components.SectionFooter
+import com.cleary.app.ui.components.SectionHeader
+import com.cleary.app.ui.components.clearyMuted
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DeckSettingsScreen(
     vm: MainViewModel,
@@ -27,64 +40,56 @@ fun DeckSettingsScreen(
     var name by remember(current.id) { mutableStateOf(current.name) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Deck settings") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                }
-            )
+    ClearyListScreen(title = "Deck Settings", subtitle = current.name, onBack = onBack) {
+        item { SectionHeader("Name") }
+        item {
+            GroupCard {
+                GroupTextField(
+                    value = name,
+                    onValueChange = {
+                        name = it
+                        if (it.isNotBlank()) vm.updateDeck(current.copy(name = it))
+                    },
+                    placeholder = "Deck name"
+                )
+            }
         }
-    ) { padding ->
-        Column(
-            modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            OutlinedTextField(
-                value = name,
-                onValueChange = {
-                    name = it
-                    if (it.isNotBlank()) vm.updateDeck(current.copy(name = it))
-                },
-                label = { Text("Deck name") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
 
-            AssistChip(onClick = {}, label = { Text(if (current.type == DeckType.CARD) "Card deck" else "Quiz deck") })
-
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Enable scoring", style = MaterialTheme.typography.bodyLarge)
+        item { Spacer(Modifier.height(24.dp)) }
+        item {
+            GroupCard {
+                ClearyRow(
+                    title = "Type",
+                    trailing = {
                         Text(
-                            "Shows a score summary at the end of each review session for this deck.",
-                            style = MaterialTheme.typography.bodySmall
+                            if (current.type == DeckType.CARD) "Card deck" else "Quiz deck",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = clearyMuted()
                         )
                     }
-                    Switch(
-                        checked = current.scoringEnabled,
-                        onCheckedChange = { vm.updateDeck(current.copy(scoringEnabled = it)) }
-                    )
-                }
+                )
+                GroupDivider()
+                ClearyRow(
+                    title = "Enable scoring",
+                    trailing = {
+                        Switch(
+                            checked = current.scoringEnabled,
+                            onCheckedChange = { vm.updateDeck(current.copy(scoringEnabled = it)) }
+                        )
+                    }
+                )
             }
+        }
+        item { SectionFooter("Shows a score summary at the end of each review session for this deck.") }
 
-            Spacer(Modifier.weight(1f))
-
-            OutlinedButton(
-                onClick = { showDeleteConfirm = true },
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
-            ) {
-                Icon(Icons.Default.Delete, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                Text("Delete deck")
+        item { Spacer(Modifier.height(32.dp)) }
+        item {
+            GroupCard {
+                ClearyRow(
+                    title = "Delete Deck",
+                    titleColor = MaterialTheme.colorScheme.error,
+                    onClick = { showDeleteConfirm = true }
+                )
             }
         }
     }

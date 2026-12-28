@@ -97,7 +97,7 @@ object BatchFormat {
                         answerLetter = line.substringAfter(':').trim().firstOrNull()?.uppercaseChar()
                     optionLineRegex.matches(line) -> {
                         val match = optionLineRegex.find(line)!!
-                     val letter = match.groupValues[1].first().uppercaseChar()
+                        val letter = match.groupValues[1].first().uppercaseChar()
                         options[letter] = match.groupValues[2].trim()
                     }
                 }

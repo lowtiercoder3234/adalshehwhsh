@@ -36,4 +36,12 @@ object ClearyColors {
     // Semantic (not in the source spec, added for app affordances)
     val Success = Color(0xFF34C759)
     val Error = Color(0xFFD70015)
+    val Warning = Color(0xFFFF9500)
+    val ErrorOnDark = Color(0xFFFF453A)
+
+    // Soft tints for chips, selected states and alerts
+    val AccentTint = Color(0xFFE8F1FB)
+    val AccentTintDark = Color(0xFF0A2A4A)
+    val ErrorTint = Color(0xFFFDECEE)
+    val ErrorTintDark = Color(0xFF3A1214)
 }

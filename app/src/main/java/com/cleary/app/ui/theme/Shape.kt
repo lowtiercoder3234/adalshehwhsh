@@ -22,5 +22,7 @@ val ClearyShapes = Shapes(
     small = RoundedCornerShape(ClearyRadius.sm),
     medium = RoundedCornerShape(ClearyRadius.lg), // utility cards use the "lg" radius, not M3's default
     large = RoundedCornerShape(ClearyRadius.lg),
-    extraLarge = ClearyPillShape
+    // Dialogs and sheets use extraLarge. It was a pill, which made every dialog a stadium; use lg instead.
+    // Use ClearyPillShape explicitly for buttons.
+    extraLarge = RoundedCornerShape(ClearyRadius.lg)
 )

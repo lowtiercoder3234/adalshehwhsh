@@ -1,25 +1,57 @@
 package com.cleary.app.ui
 
-import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.cleary.app.MainViewModel
 import com.cleary.app.data.Card
 import com.cleary.app.data.Deck
 import com.cleary.app.srs.Grade
+import com.cleary.app.ui.components.ClearyPlainScreen
+import com.cleary.app.ui.components.ClearyProgressBar
+import com.cleary.app.ui.components.PillButton
+import com.cleary.app.ui.components.PillKind
+import com.cleary.app.ui.components.clearyMuted
+import com.cleary.app.ui.theme.ClearyColors
+import com.cleary.app.ui.theme.ClearyPillShape
+import com.cleary.app.ui.theme.ClearyRadius
 
 /**
  * One flashcard review session: a queue of cards due now, shown one at a time.
  * Tap to flip front -> back, then grade recall to reschedule via SM-2.
  * If the deck has scoring enabled, tracks how many cards were remembered (Good/Easy).
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReviewScreen(
     vm: MainViewModel,
@@ -27,43 +59,43 @@ fun ReviewScreen(
     onFinish: () -> Unit
 ) {
     var queue by remember { mutableStateOf<List<Card>?>(null) }
+    var initialSize by remember { mutableStateOf(0) }
     var showBack by remember { mutableStateOf(false) }
     var totalReviewed by remember { mutableStateOf(0) }
     var remembered by remember { mutableStateOf(0) }
 
     LaunchedEffect(deck.id) {
-        queue = vm.getDueCards(deck.id)
+        val due = vm.getDueCards(deck.id)
+        initialSize = due.size
+        queue = due
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Review: ${deck.name}") },
-                navigationIcon = {
-                    IconButton(onClick = onFinish) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Finish")
-                    }
-                }
-            )
-        }
-    ) { padding ->
+    ClearyPlainScreen(title = deck.name, onBack = onFinish) {
         val currentQueue = queue
         val current = currentQueue?.firstOrNull()
 
-        Box(modifier = Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-            when {
-                currentQueue == null -> CircularProgressIndicator()
-                current == null -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("Done! No more cards to review.", textAlign = TextAlign.Center)
-                    if (deck.scoringEnabled && totalReviewed > 0) {
-                        Spacer(Modifier.height(8.dp))
-                        val percent = (remembered * 100) / totalReviewed
-                        Text("Score: $remembered/$totalReviewed remembered ($percent%)", style = MaterialTheme.typography.titleMedium)
-                    }
-                    Spacer(Modifier.height(16.dp))
-                    Button(onClick = onFinish) { Text("Back to deck") }
-                }
-                else -> ReviewCardContent(
+        when {
+            currentQueue == null -> Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
+            }
+
+            current == null -> SessionDone(
+                heading = if (totalReviewed == 0) "Nothing to review" else "All done",
+                detail = "No more cards are due in this deck.",
+                scoreText = if (deck.scoringEnabled && totalReviewed > 0) {
+                    "$remembered of $totalReviewed remembered"
+                } else {
+                    null
+                },
+                percent = if (deck.scoringEnabled && totalReviewed > 0) (remembered * 100) / totalReviewed else null,
+                onFinish = onFinish
+            )
+
+            else -> {
+                val progress = if (initialSize > 0) totalReviewed.toFloat() / initialSize else 0f
+                ClearyProgressBar(progress)
+                Spacer(Modifier.height(16.dp))
+                ReviewCardContent(
                     card = current,
                     showBack = showBack,
                     onFlip = { showBack = true },
@@ -81,56 +113,130 @@ fun ReviewScreen(
 }
 
 @Composable
-private fun ReviewCardContent(
+private fun androidx.compose.foundation.layout.ColumnScope.ReviewCardContent(
     card: Card,
     showBack: Boolean,
     onFlip: () -> Unit,
     onGrade: (Grade) -> Unit
 ) {
-    Column(
-        modifier = Modifier.fillMaxSize().padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .weight(1f)
+            .clip(RoundedCornerShape(ClearyRadius.lg))
+            .background(MaterialTheme.colorScheme.surface)
+            .clickable(enabled = !showBack, onClick = onFlip)
+            .padding(24.dp)
     ) {
-        Card(
-            onClick = { if (!showBack) onFlip() },
-            modifier = Modifier.fillMaxWidth().weight(1f)
+        Column(
+            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
         ) {
-            Box(modifier = Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(card.front, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
-                    if (showBack) {
-                        Spacer(Modifier.height(16.dp))
-                        HorizontalDivider()
-                        Spacer(Modifier.height(16.dp))
-                        Text(card.back, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-                    } else {
-                        Spacer(Modifier.height(12.dp))
-                        Text("(Tap to reveal the answer)", style = MaterialTheme.typography.bodySmall)
-                    }
-                }
+            Text("FRONT", style = MaterialTheme.typography.labelMedium, color = clearyMuted())
+            Spacer(Modifier.height(8.dp))
+            Text(
+                card.front,
+                style = MaterialTheme.typography.displaySmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center
+            )
+            if (showBack) {
+                Spacer(Modifier.height(24.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(1.dp)
+                        .background(MaterialTheme.colorScheme.outlineVariant)
+                )
+                Spacer(Modifier.height(24.dp))
+                Text("BACK", style = MaterialTheme.typography.labelMedium, color = clearyMuted())
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    card.back,
+                    style = MaterialTheme.typography.headlineLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Center
+                )
             }
         }
+    }
 
-        Spacer(Modifier.height(16.dp))
+    Spacer(Modifier.height(16.dp))
 
-        if (showBack) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                GradeButton("Again", Modifier.weight(1f)) { onGrade(Grade.AGAIN) }
-                GradeButton("Hard", Modifier.weight(1f)) { onGrade(Grade.HARD) }
-                GradeButton("Good", Modifier.weight(1f)) { onGrade(Grade.GOOD) }
-                GradeButton("Easy", Modifier.weight(1f)) { onGrade(Grade.EASY) }
-            }
+    if (showBack) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            GradeButton("Again", MaterialTheme.colorScheme.error, Modifier.weight(1f)) { onGrade(Grade.AGAIN) }
+            GradeButton("Hard", ClearyColors.Warning, Modifier.weight(1f)) { onGrade(Grade.HARD) }
+            GradeButton("Good", MaterialTheme.colorScheme.primary, Modifier.weight(1f)) { onGrade(Grade.GOOD) }
+            GradeButton("Easy", ClearyColors.Success, Modifier.weight(1f)) { onGrade(Grade.EASY) }
         }
+    } else {
+        PillButton(text = "Show answer", onClick = onFlip)
     }
 }
 
 @Composable
-private fun GradeButton(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    OutlinedButton(onClick = onClick, modifier = modifier) {
-        Text(label)
+private fun GradeButton(label: String, tint: Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
+        modifier = modifier.heightIn(min = 50.dp),
+        shape = ClearyPillShape,
+        contentPadding = PaddingValues(horizontal = 4.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = tint.copy(alpha = 0.14f),
+            contentColor = tint
+        ),
+        elevation = ButtonDefaults.buttonElevation(
+            defaultElevation = 0.dp,
+            pressedElevation = 0.dp,
+            focusedElevation = 0.dp,
+            hoveredElevation = 0.dp,
+            disabledElevation = 0.dp
+        )
+    ) {
+        Text(label, style = MaterialTheme.typography.titleMedium, maxLines = 1)
     }
+}
+
+/** End-of-session screen shared by flashcard review and quiz. */
+@Composable
+internal fun androidx.compose.foundation.layout.ColumnScope.SessionDone(
+    heading: String,
+    detail: String,
+    scoreText: String?,
+    percent: Int?,
+    onFinish: () -> Unit
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth().weight(1f),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        if (percent != null) {
+            Text(
+                "$percent%",
+                style = MaterialTheme.typography.displayLarge,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Spacer(Modifier.height(4.dp))
+        }
+        Text(
+            heading,
+            style = MaterialTheme.typography.headlineMedium,
+            color = MaterialTheme.colorScheme.onBackground,
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            scoreText ?: detail,
+            style = MaterialTheme.typography.bodyLarge,
+            color = clearyMuted(),
+            textAlign = TextAlign.Center
+        )
+    }
+    PillButton(text = "Back to deck", onClick = onFinish, kind = PillKind.Primary)
 }

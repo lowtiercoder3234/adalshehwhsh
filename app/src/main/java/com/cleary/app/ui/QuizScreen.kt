@@ -1,25 +1,56 @@
 package com.cleary.app.ui
 
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.unit.dp
 import com.cleary.app.MainViewModel
 import com.cleary.app.data.Deck
 import com.cleary.app.data.Question
+import com.cleary.app.ui.components.ClearyPlainScreen
+import com.cleary.app.ui.components.ClearyProgressBar
+import com.cleary.app.ui.components.PillButton
 import com.cleary.app.ui.theme.ClearyColors
+import com.cleary.app.ui.theme.ClearyRadius
 
 /**
  * One quiz session: a queue of due questions, shown one at a time.
  * Selecting an option immediately reveals correct/incorrect, grades via SM-2
  * (correct -> Good, incorrect -> Again), and tracks a score if the deck has it enabled.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun QuizScreen(
     vm: MainViewModel,
@@ -27,43 +58,43 @@ fun QuizScreen(
     onFinish: () -> Unit
 ) {
     var queue by remember { mutableStateOf<List<Question>?>(null) }
+    var initialSize by remember { mutableStateOf(0) }
     var selectedIndex by remember { mutableStateOf<Int?>(null) }
     var totalAnswered by remember { mutableStateOf(0) }
     var correctCount by remember { mutableStateOf(0) }
 
     LaunchedEffect(deck.id) {
-        queue = vm.getDueQuestions(deck.id)
+        val due = vm.getDueQuestions(deck.id)
+        initialSize = due.size
+        queue = due
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Quiz: ${deck.name}") },
-                navigationIcon = {
-                    IconButton(onClick = onFinish) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Finish")
-                    }
-                }
-            )
-        }
-    ) { padding ->
+    ClearyPlainScreen(title = deck.name, onBack = onFinish) {
         val currentQueue = queue
         val current = currentQueue?.firstOrNull()
 
-        Box(modifier = Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-            when {
-                currentQueue == null -> CircularProgressIndicator()
-                current == null -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("Done! No more questions to review.", textAlign = TextAlign.Center)
-                    if (deck.scoringEnabled && totalAnswered > 0) {
-                        Spacer(Modifier.height(8.dp))
-                        val percent = (correctCount * 100) / totalAnswered
-                        Text("Score: $correctCount/$totalAnswered correct ($percent%)", style = MaterialTheme.typography.titleMedium)
-                    }
-                    Spacer(Modifier.height(16.dp))
-                    Button(onClick = onFinish) { Text("Back to deck") }
-                }
-                else -> QuizQuestionContent(
+        when {
+            currentQueue == null -> Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
+            }
+
+            current == null -> SessionDone(
+                heading = if (totalAnswered == 0) "Nothing to review" else "All done",
+                detail = "No more questions are due in this deck.",
+                scoreText = if (deck.scoringEnabled && totalAnswered > 0) {
+                    "$correctCount of $totalAnswered correct"
+                } else {
+                    null
+                },
+                percent = if (deck.scoringEnabled && totalAnswered > 0) (correctCount * 100) / totalAnswered else null,
+                onFinish = onFinish
+            )
+
+            else -> {
+                val progress = if (initialSize > 0) totalAnswered.toFloat() / initialSize else 0f
+                ClearyProgressBar(progress)
+                Spacer(Modifier.height(16.dp))
+                QuizQuestionContent(
                     question = current,
                     selectedIndex = selectedIndex,
                     onSelect = { index ->
@@ -86,56 +117,103 @@ fun QuizScreen(
 }
 
 @Composable
-private fun QuizQuestionContent(
+private fun ColumnScope.QuizQuestionContent(
     question: Question,
     selectedIndex: Int?,
     onSelect: (Int) -> Unit,
     onNext: () -> Unit
 ) {
     Column(
-        modifier = Modifier.fillMaxSize().padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Box(modifier = Modifier.fillMaxWidth().padding(20.dp)) {
-                Text(question.questionText, style = MaterialTheme.typography.headlineSmall)
-            }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(ClearyRadius.lg))
+                .background(MaterialTheme.colorScheme.surface)
+                .padding(20.dp)
+        ) {
+            Text(
+                question.questionText,
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onSurface
+            )
         }
+
+        Spacer(Modifier.height(4.dp))
 
         question.options.forEachIndexed { index, optionText ->
-            val isSelected = selectedIndex == index
-            val isCorrectOption = index == question.correctOptionIndex
-            val revealed = selectedIndex != null
-
-            val containerColor = when {
-                !revealed -> MaterialTheme.colorScheme.surfaceVariant
-                isCorrectOption -> ClearyColors.Success.copy(alpha = 0.18f)
-                isSelected && !isCorrectOption -> ClearyColors.Error.copy(alpha = 0.16f)
-                else -> MaterialTheme.colorScheme.surfaceVariant
-            }
-
-            Card(
-                onClick = { onSelect(index) },
-                enabled = !revealed,
-                colors = CardDefaults.cardColors(containerColor = containerColor),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("${('A' + index)})", style = MaterialTheme.typography.titleMedium)
-                    Spacer(Modifier.width(12.dp))
-                    Text(optionText, modifier = Modifier.weight(1f))
-                }
-            }
+            QuizOptionRow(
+                letter = ('A' + index).toString(),
+                text = optionText,
+                isSelected = selectedIndex == index,
+                isCorrectOption = index == question.correctOptionIndex,
+                revealed = selectedIndex != null,
+                onClick = { onSelect(index) }
+            )
         }
+    }
 
-        Spacer(Modifier.weight(1f))
+    Spacer(Modifier.height(12.dp))
 
-        if (selectedIndex != null) {
-            Button(onClick = onNext, modifier = Modifier.fillMaxWidth()) {
-                Text("Next")
+    if (selectedIndex != null) {
+        PillButton(text = "Next", onClick = onNext)
+    } else {
+        // Keeps the layout from jumping when "Next" appears.
+        Spacer(Modifier.height(50.dp))
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun QuizOptionRow(
+    letter: String,
+    text: String,
+    isSelected: Boolean,
+    isCorrectOption: Boolean,
+    revealed: Boolean,
+    onClick: () -> Unit
+) {
+    val surface = MaterialTheme.colorScheme.surface
+    val container = when {
+        revealed && isCorrectOption -> ClearyColors.Success.copy(alpha = 0.18f).compositeOver(surface)
+        revealed && isSelected -> MaterialTheme.colorScheme.error.copy(alpha = 0.16f).compositeOver(surface)
+        else -> surface
+    }
+    val dimmed = revealed && !isCorrectOption && !isSelected
+
+    Surface(
+        onClick = onClick,
+        enabled = !revealed,
+        shape = RoundedCornerShape(ClearyRadius.lg),
+        color = container,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(letter, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+            }
+            Spacer(Modifier.width(12.dp))
+            Text(
+                text,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (dimmed) 0.5f else 1f),
+                modifier = Modifier.weight(1f)
+            )
+            if (revealed && isCorrectOption) {
+                Icon(Icons.Default.Check, contentDescription = "Correct", tint = ClearyColors.Success)
+            } else if (revealed && isSelected) {
+                Icon(Icons.Default.Close, contentDescription = "Incorrect", tint = MaterialTheme.colorScheme.error)
             }
         }
     }

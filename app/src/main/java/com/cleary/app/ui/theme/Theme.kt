@@ -5,6 +5,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
 
 /**
  * Light scheme: "museum gallery" mode — parchment background, pure-white
@@ -25,6 +26,18 @@ private val ClearyLightColors = lightColorScheme(
     onSurfaceVariant = ClearyColors.InkMuted80,
     outline = ClearyColors.Hairline,
     outlineVariant = ClearyColors.DividerSoft,
+    // Without these, Material falls back to its purple-tinted baseline greys for
+    // cards, dialogs, sheets and chips — which is what made the app look off-palette.
+    surfaceTint = Color.Transparent,
+    surfaceContainerLowest = ClearyColors.Canvas,
+    surfaceContainerLow = ClearyColors.Canvas,
+    surfaceContainer = ClearyColors.Canvas,
+    surfaceContainerHigh = ClearyColors.Canvas,
+    surfaceContainerHighest = ClearyColors.CanvasParchment,
+    secondaryContainer = ClearyColors.AccentTint,
+    onSecondaryContainer = ClearyColors.ActionBlue,
+    errorContainer = ClearyColors.ErrorTint,
+    onErrorContainer = ClearyColors.Error,
     error = ClearyColors.Error,
     onError = ClearyColors.OnDark
 )
@@ -48,8 +61,18 @@ private val ClearyDarkColors = darkColorScheme(
     surfaceVariant = ClearyColors.SurfaceTile2,
     onSurfaceVariant = ClearyColors.BodyMutedOnDark,
     outline = ClearyColors.SurfaceTile3,
-    outlineVariant = ClearyColors.SurfaceTile3,
-    error = ClearyColors.Error,
+    outlineVariant = Color(0xFF38383A),
+    surfaceTint = Color.Transparent,
+    surfaceContainerLowest = ClearyColors.SurfaceBlack,
+    surfaceContainerLow = ClearyColors.SurfaceTile1,
+    surfaceContainer = ClearyColors.SurfaceTile1,
+    surfaceContainerHigh = ClearyColors.SurfaceTile2,
+    surfaceContainerHighest = ClearyColors.SurfaceTile2,
+    secondaryContainer = ClearyColors.AccentTintDark,
+    onSecondaryContainer = ClearyColors.SkyLinkBlue,
+    errorContainer = ClearyColors.ErrorTintDark,
+    onErrorContainer = ClearyColors.ErrorOnDark,
+    error = ClearyColors.ErrorOnDark,
     onError = ClearyColors.SurfaceBlack
 )
 

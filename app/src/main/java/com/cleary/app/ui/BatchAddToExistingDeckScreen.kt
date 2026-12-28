@@ -1,12 +1,18 @@
 package com.cleary.app.ui
 
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -15,6 +21,17 @@ import com.cleary.app.batch.BatchFormat
 import com.cleary.app.data.Deck
 import com.cleary.app.data.DeckType
 import com.cleary.app.data.Folder
+import com.cleary.app.ui.components.Chevron
+import com.cleary.app.ui.components.ClearyListScreen
+import com.cleary.app.ui.components.ClearyPlainScreen
+import com.cleary.app.ui.components.ClearyRow
+import com.cleary.app.ui.components.ClearyTextField
+import com.cleary.app.ui.components.EmptyState
+import com.cleary.app.ui.components.LetterTile
+import com.cleary.app.ui.components.PillButton
+import com.cleary.app.ui.components.QuizTint
+import com.cleary.app.ui.components.clearyMuted
+import com.cleary.app.ui.components.groupedItems
 
 private const val cardFormatSample = "Front text::Back text"
 private val quizFormatSample = """
@@ -28,7 +45,6 @@ private val quizFormatSample = """
  * Step 1: pick which existing deck to add content to.
  * Step 2: paste text in the format matching that deck's type (card or quiz).
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BatchAddToExistingDeckScreen(
     vm: MainViewModel,
@@ -38,44 +54,39 @@ fun BatchAddToExistingDeckScreen(
     val decks by vm.observeDecks(folder.id).collectAsState(initial = emptyList())
     var selectedDeck by remember { mutableStateOf<Deck?>(null) }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Batch Add to Existing Deck") },
-                navigationIcon = {
-                    IconButton(onClick = { if (selectedDeck == null) onDone() else selectedDeck = null }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                }
-            )
-        }
-    ) { padding ->
-        val deck = selectedDeck
-        if (deck == null) {
+    val deck = selectedDeck
+    if (deck == null) {
+        ClearyListScreen(
+            title = "Add to Deck",
+            subtitle = "Choose a deck in ${folder.name}",
+            onBack = onDone
+        ) {
             if (decks.isEmpty()) {
-                Box(modifier = Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                    Text("No decks in this folder yet. Create one first.")
+                item(key = "__empty") {
+                    EmptyState(
+                        title = "No decks yet",
+                        message = "Create a deck in this folder first, then come back to add content."
+                    )
                 }
             } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize().padding(padding),
-                    contentPadding = PaddingValues(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    item { Text("Choose a deck to add to:", style = MaterialTheme.typography.titleMedium) }
-                    items(decks, key = { it.id }) { d ->
-                        Card(onClick = { selectedDeck = d }, modifier = Modifier.fillMaxWidth()) {
-                            Row(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text(d.name, modifier = Modifier.weight(1f))
-                                AssistChip(onClick = {}, label = { Text(if (d.type == DeckType.CARD) "Cards" else "Quiz") })
-                            }
-                        }
-                    }
+                groupedItems(decks, key = { it.id }, dividerStart = 68.dp) { d ->
+                    ClearyRow(
+                        title = d.name,
+                        subtitle = if (d.type == DeckType.CARD) "Card deck" else "Quiz deck",
+                        leading = {
+                            LetterTile(
+                                text = d.name.trim().take(1).uppercase(),
+                                tint = if (d.type == DeckType.CARD) MaterialTheme.colorScheme.primary else QuizTint
+                            )
+                        },
+                        trailing = { Chevron() },
+                        onClick = { selectedDeck = d }
+                    )
                 }
             }
-        } else {
-            BatchPasteForDeck(vm = vm, deck = deck, padding = padding, onDone = onDone)
         }
+    } else {
+        BatchPasteForDeck(vm = vm, deck = deck, onBack = { selectedDeck = null }, onDone = onDone)
     }
 }
 
@@ -83,7 +94,7 @@ fun BatchAddToExistingDeckScreen(
 private fun BatchPasteForDeck(
     vm: MainViewModel,
     deck: Deck,
-    padding: PaddingValues,
+    onBack: () -> Unit,
     onDone: () -> Unit
 ) {
     var text by remember { mutableStateOf("") }
@@ -93,51 +104,48 @@ private fun BatchPasteForDeck(
     val quizResult = remember(text, deck.type) { if (deck.type == DeckType.QUIZ) BatchFormat.parseQuestions(text) else null }
     val itemCount = cardResult?.items?.size ?: quizResult?.items?.size ?: 0
     val issues = cardResult?.issues ?: quizResult?.issues ?: emptyList()
+    val isCards = deck.type == DeckType.CARD
 
-    Column(
-        modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
+    ClearyPlainScreen(title = deck.name, onBack = onBack) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Adding to \"${deck.name}\" (${if (deck.type == DeckType.CARD) "card deck" else "quiz deck"})", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+            Text(
+                "Adding to a ${if (isCards) "card" else "quiz"} deck.",
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyMedium,
+                color = clearyMuted()
+            )
             TextButton(onClick = { showGuide = !showGuide }) { Text(if (showGuide) "Hide format" else "Show format") }
         }
 
         if (showGuide) {
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    if (deck.type == DeckType.CARD) cardFormatSample else quizFormatSample,
-                    modifier = Modifier.padding(12.dp),
-                    style = MaterialTheme.typography.bodySmall
-                )
-            }
+            CodeBlock(if (isCards) cardFormatSample else quizFormatSample)
+            Spacer(Modifier.height(8.dp))
         }
 
-        OutlinedTextField(
+        ClearyTextField(
             value = text,
             onValueChange = { text = it },
-            label = { Text(if (deck.type == DeckType.CARD) "Cards (one per line)" else "Questions (blocks separated by a blank line)") },
-            placeholder = { Text(if (deck.type == DeckType.CARD) cardFormatSample else quizFormatSample) },
+            label = if (isCards) "Cards (one per line)" else "Questions (blocks separated by a blank line)",
+            placeholder = if (isCards) cardFormatSample else quizFormatSample,
             modifier = Modifier.fillMaxWidth().weight(1f)
         )
 
+        Spacer(Modifier.height(12.dp))
+
         if (issues.isNotEmpty()) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
-            ) {
-                Column(modifier = Modifier.padding(12.dp)) {
-                    Text("Couldn't parse ${issues.size} item(s):", style = MaterialTheme.typography.labelLarge)
-                    LazyColumn(modifier = Modifier.heightIn(max = 100.dp)) {
-                        items(issues) { issue -> Text("• ${issue.message}", style = MaterialTheme.typography.bodySmall) }
-                    }
-                }
-            }
+            IssueBox(count = issues.size, messages = issues.map { it.message })
+            Spacer(Modifier.height(8.dp))
         }
 
-        Text("$itemCount item(s) will be added", style = MaterialTheme.typography.labelLarge)
+        Text(
+            "$itemCount item${if (itemCount == 1) "" else "s"} will be added",
+            style = MaterialTheme.typography.bodyMedium,
+            color = clearyMuted()
+        )
+        Spacer(Modifier.height(12.dp))
 
-        Button(
+        PillButton(
+            text = "Add $itemCount item${if (itemCount == 1) "" else "s"}",
             onClick = {
                 when (deck.type) {
                     DeckType.CARD -> cardResult?.let { vm.addParsedCards(deck.id, it.items) }
@@ -145,10 +153,7 @@ private fun BatchPasteForDeck(
                 }
                 onDone()
             },
-            enabled = itemCount > 0,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Add $itemCount item${if (itemCount == 1) "" else "s"}")
-        }
+            enabled = itemCount > 0
+        )
     }
 }
