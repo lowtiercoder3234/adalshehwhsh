@@ -124,7 +124,13 @@ class MainActivity : ComponentActivity() {
                                 vm = vm,
                                 onOpenFolder = { folder -> screen = Screen.DeckList(folder) },
                                 onOpenFolderSettings = { folder -> screen = Screen.FolderSettings(folder) },
-                                onBatchAddFolders = { screen = Screen.BatchAddFolders }
+                                onBatchAddFolders = { screen = Screen.BatchAddFolders },
+                                onOpenSettings = { screen = Screen.Settings }
+                            )
+
+                            is Screen.Settings -> SettingsScreen(
+                                settings = settings,
+                                onBack = { screen = Screen.FolderList }
                             )
 
                             is Screen.FolderSettings -> FolderSettingsScreen(
