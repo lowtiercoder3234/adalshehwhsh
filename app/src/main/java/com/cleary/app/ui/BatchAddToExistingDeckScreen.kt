@@ -130,20 +130,21 @@ private fun PasteForm(vm: MainViewModel, settings: AppSettings, deck: Deck, onBa
                 }
             }
         }
-        item(key = "photos") {
-            PhotoPoolCard(photos = photos, onChange = { photos = it }, topSpacing = 16.dp)
-        }
         item(key = "text") {
             BatchCard("Paste here", topSpacing = 16.dp) {
                 ClearyTextField(
                     value = text,
                     onValueChange = { text = it },
                     label = "Paste ${noun}s here",
+                    minLines = 8,
                     supportingText = "$count $noun${if (count == 1) "" else "s"} found",
                     modifier = Modifier.fillMaxWidth()
                 )
                 if (text.isNotBlank()) ParseProblems(problems)
             }
+        }
+        item(key = "photos") {
+            PhotoPoolCard(photos = photos, onChange = { photos = it }, topSpacing = 16.dp)
         }
     }
 }

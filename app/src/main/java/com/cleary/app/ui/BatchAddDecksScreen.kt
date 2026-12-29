@@ -75,34 +75,11 @@ fun BatchAddDecksScreen(
             }
         }
     ) {
-        if (anyCards) {
-            item(key = "card-format") {
-                BatchCard("Card format") {
-                    CardFormatFields(config) { settings.updateBatchFormat(it) }
-                }
-            }
-        }
-        if (anyQuiz) {
-            item(key = "quiz-format") {
-                BatchCard("Quiz format", topSpacing = if (anyCards) 16.dp else 0.dp) {
-                    QuizFormatFields(config) { settings.updateBatchFormat(it) }
-                }
-            }
-        }
-
-        item(key = "photos") {
-            PhotoPoolCard(
-                photos = photos,
-                onChange = { photos = it },
-                topSpacing = if (anyCards || anyQuiz) 16.dp else 0.dp
-            )
-        }
-
         decks.forEachIndexed { index, deck ->
             item(key = "deck-$index") {
                 val result = deck.parse(config, pool)
                 val noun = if (deck.type == DeckType.CARD) "card" else "question"
-                BatchCard("Deck ${index + 1}", topSpacing = 24.dp) {
+                BatchCard("Deck ${index + 1}", topSpacing = if (index == 0) 0.dp else 24.dp) {
                     ClearyTextField(
                         value = deck.name,
                         onValueChange = { v -> decks = decks.replacedAt(index) { it.copy(name = v) } },
@@ -124,6 +101,7 @@ fun BatchAddDecksScreen(
                         value = deck.content,
                         onValueChange = { v -> decks = decks.replacedAt(index) { it.copy(content = v) } },
                         label = "Paste ${noun}s here",
+                        minLines = 8,
                         supportingText = "${result.count} $noun${if (result.count == 1) "" else "s"} found",
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -147,5 +125,29 @@ fun BatchAddDecksScreen(
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp)
             )
         }
+
+        if (anyCards) {
+            item(key = "card-format") {
+                BatchCard("Card format", topSpacing = 24.dp) {
+                    CardFormatFields(config) { settings.updateBatchFormat(it) }
+                }
+            }
+        }
+        if (anyQuiz) {
+            item(key = "quiz-format") {
+                BatchCard("Quiz format", topSpacing = 16.dp) {
+                    QuizFormatFields(config) { settings.updateBatchFormat(it) }
+                }
+            }
+        }
+
+        item(key = "photos") {
+            PhotoPoolCard(
+                photos = photos,
+                onChange = { photos = it },
+                topSpacing = 24.dp
+            )
+        }
+
     }
 }

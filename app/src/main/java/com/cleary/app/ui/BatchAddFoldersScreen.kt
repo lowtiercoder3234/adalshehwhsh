@@ -64,7 +64,8 @@ fun BatchAddFoldersScreen(
                 ClearyTextField(
                     value = text,
                     onValueChange = { text = it },
-                    label = "Folder names",
+                    label = "Paste folder names here",
+                    minLines = 8,
                     supportingText = "${names.size} folder${if (names.size == 1) "" else "s"} found",
                     modifier = Modifier.fillMaxWidth()
                 )

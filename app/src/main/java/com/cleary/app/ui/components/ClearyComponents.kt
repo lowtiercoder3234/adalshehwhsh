@@ -555,7 +555,8 @@ fun ClearyTextField(
     singleLine: Boolean = false,
     isError: Boolean = false,
     supportingText: String? = null,
-    keyboardOptions: KeyboardOptions = KeyboardOptions.Default
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    minLines: Int = 1
 ) {
     val scheme = MaterialTheme.colorScheme
     val fieldFill = if (!LocalClearyGlass.current) {
@@ -586,6 +587,7 @@ fun ClearyTextField(
         supportingText = supportingSlot,
         isError = isError,
         singleLine = singleLine,
+        minLines = if (singleLine) 1 else minLines,
         keyboardOptions = keyboardOptions,
         shape = RoundedCornerShape(ClearyRadius.md),
         colors = OutlinedTextFieldDefaults.colors(
