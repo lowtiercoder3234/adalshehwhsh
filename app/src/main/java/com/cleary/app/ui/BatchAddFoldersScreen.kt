@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import com.cleary.app.MainViewModel
 import com.cleary.app.batch.BatchFormat
 import com.cleary.app.settings.AppSettings
