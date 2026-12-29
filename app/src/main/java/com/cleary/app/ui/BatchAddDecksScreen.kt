@@ -13,6 +13,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.cleary.app.MainViewModel
 import com.cleary.app.batch.DeckDraft
+import com.cleary.app.batch.PhotoPool
+import com.cleary.app.batch.PickedPhoto
 import com.cleary.app.batch.parse
 import com.cleary.app.batch.removedAt
 import com.cleary.app.batch.replacedAt
@@ -38,9 +40,11 @@ fun BatchAddDecksScreen(
     onDone: () -> Unit
 ) {
     var decks by rememberSaveable { mutableStateOf(listOf(DeckDraft())) }
+    var photos by rememberSaveable { mutableStateOf(listOf<PickedPhoto>()) }
+    val pool = PhotoPool(photos)
     val config = settings.batchFormat
     val ready = decks.filter { !it.isBlank() }
-    val parsed = ready.map { it.parse(config) }
+    val parsed = ready.map { it.parse(config, pool) }
     val nameMissing = ready.any { it.name.isBlank() }
     val hasProblem = nameMissing || parsed.any { it.problems.isNotEmpty() }
     val anyCards = decks.any { it.type == DeckType.CARD }
@@ -63,7 +67,7 @@ fun BatchAddDecksScreen(
                 PillButton(
                     text = "Create ${ready.size} deck${if (ready.size == 1) "" else "s"}",
                     onClick = {
-                        vm.addDeckBatch(folder.id, parsed.map { it.deck }, folder.defaultScoringEnabled)
+                        vm.addDeckBatch(folder.id, parsed.map { it.deck }, folder.defaultScoringEnabled, pool)
                         onDone()
                     },
                     enabled = ready.isNotEmpty() && !hasProblem
@@ -86,9 +90,17 @@ fun BatchAddDecksScreen(
             }
         }
 
+        item(key = "photos") {
+            PhotoPoolCard(
+                photos = photos,
+                onChange = { photos = it },
+                topSpacing = if (anyCards || anyQuiz) 16.dp else 0.dp
+            )
+        }
+
         decks.forEachIndexed { index, deck ->
             item(key = "deck-$index") {
-                val result = deck.parse(config)
+                val result = deck.parse(config, pool)
                 val noun = if (deck.type == DeckType.CARD) "card" else "question"
                 BatchCard("Deck ${index + 1}", topSpacing = 24.dp) {
                     ClearyTextField(

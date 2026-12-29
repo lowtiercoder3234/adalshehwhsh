@@ -15,6 +15,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.cleary.app.MainViewModel
 import com.cleary.app.batch.BatchFormat
+import com.cleary.app.batch.PhotoPool
+import com.cleary.app.batch.PickedPhoto
 import com.cleary.app.data.Deck
 import com.cleary.app.data.DeckType
 import com.cleary.app.data.Folder
@@ -83,10 +85,12 @@ fun BatchAddToExistingDeckScreen(
 @Composable
 private fun PasteForm(vm: MainViewModel, settings: AppSettings, deck: Deck, onBack: () -> Unit, onDone: () -> Unit) {
     var text by rememberSaveable(deck.id) { mutableStateOf("") }
+    var photos by rememberSaveable(deck.id) { mutableStateOf(listOf<PickedPhoto>()) }
+    val pool = PhotoPool(photos)
     val config = settings.batchFormat
     val isCards = deck.type == DeckType.CARD
-    val cards = if (isCards) BatchFormat.parseCards(text, config) else null
-    val questions = if (!isCards) BatchFormat.parseQuestions(text, config) else null
+    val cards = if (isCards) BatchFormat.parseCards(text, config, pool) else null
+    val questions = if (!isCards) BatchFormat.parseQuestions(text, config, pool) else null
     val count = cards?.items?.size ?: questions?.items?.size ?: 0
     val problems = cards?.problems ?: questions?.problems ?: emptyList()
     val noun = if (isCards) "card" else "question"
@@ -108,8 +112,8 @@ private fun PasteForm(vm: MainViewModel, settings: AppSettings, deck: Deck, onBa
                 PillButton(
                     text = "Add $count $noun${if (count == 1) "" else "s"}",
                     onClick = {
-                        if (cards != null) vm.addParsedCards(deck.id, cards.items)
-                        if (questions != null) vm.addParsedQuestions(deck.id, questions.items)
+                        if (cards != null) vm.addParsedCards(deck.id, cards.items, pool)
+                        if (questions != null) vm.addParsedQuestions(deck.id, questions.items, pool)
                         onDone()
                     },
                     enabled = count > 0 && problems.isEmpty()
@@ -125,6 +129,9 @@ private fun PasteForm(vm: MainViewModel, settings: AppSettings, deck: Deck, onBa
                     QuizFormatFields(config) { settings.updateBatchFormat(it) }
                 }
             }
+        }
+        item(key = "photos") {
+            PhotoPoolCard(photos = photos, onChange = { photos = it }, topSpacing = 16.dp)
         }
         item(key = "text") {
             BatchCard("Paste here", topSpacing = 16.dp) {

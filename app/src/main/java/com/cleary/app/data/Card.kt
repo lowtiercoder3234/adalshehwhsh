@@ -26,6 +26,9 @@ data class Card(
     val deckId: Long,
     val front: String,
     val back: String,
+    // File names in app photo storage (see PhotoStore); null = no photo on that side.
+    val frontImage: String? = null,
+    val backImage: String? = null,
     val easeFactor: Double = 2.5,
     val intervalDays: Int = 0,
     val repetitions: Int = 0,

@@ -20,13 +20,13 @@ data class DeckDraft(
 /** The result of reading one [DeckDraft]. */
 data class DeckParse(val deck: ParsedDeckBatch, val problems: List<String>, val count: Int)
 
-fun DeckDraft.parse(config: BatchFormatConfig): DeckParse = when (type) {
+fun DeckDraft.parse(config: BatchFormatConfig, photos: PhotoPool = PhotoPool.EMPTY): DeckParse = when (type) {
     DeckType.CARD -> {
-        val result = BatchFormat.parseCards(content, config)
+        val result = BatchFormat.parseCards(content, config, photos)
         DeckParse(ParsedDeckBatch(name.trim(), type, result.items, emptyList()), result.problems, result.items.size)
     }
     DeckType.QUIZ -> {
-        val result = BatchFormat.parseQuestions(content, config)
+        val result = BatchFormat.parseQuestions(content, config, photos)
         DeckParse(ParsedDeckBatch(name.trim(), type, emptyList(), result.items), result.problems, result.items.size)
     }
 }

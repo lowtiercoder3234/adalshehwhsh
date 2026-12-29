@@ -1,5 +1,6 @@
 package com.cleary.app.ui
 
+import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -33,6 +34,8 @@ import com.cleary.app.ui.components.ClearyListScreen
 import com.cleary.app.ui.components.ClearyRow
 import com.cleary.app.ui.components.ClearyTextField
 import com.cleary.app.ui.components.EmptyState
+import com.cleary.app.ui.components.PhotoPickRow
+import com.cleary.app.ui.components.PhotoTile
 import com.cleary.app.ui.components.PillButton
 import com.cleary.app.ui.components.clearyMuted
 import com.cleary.app.ui.components.groupedItems
@@ -83,8 +86,15 @@ fun QuestionListScreen(
         } else {
             groupedItems(questions, key = { it.id }) { question ->
                 val correctText = question.options.getOrNull(question.correctOptionIndex)
+                val image = question.questionImage
+                val thumb: (@Composable () -> Unit)? = if (image != null) {
+                    { PhotoTile(image) }
+                } else {
+                    null
+                }
                 ClearyRow(
-                    title = question.questionText,
+                    title = question.questionText.ifEmpty { "Photo question" },
+                    leading = thumb,
                     subtitle = if (correctText != null) {
                         "Answer: $correctText · ${question.options.size} choices"
                     } else {
@@ -103,8 +113,8 @@ fun QuestionListScreen(
     if (showAddDialog) {
         AddQuestionDialog(
             onDismiss = { showAddDialog = false },
-            onCreate = { questionText, options, correctIndex ->
-                vm.addQuestion(deck.id, questionText, options, correctIndex)
+            onCreate = { questionText, options, correctIndex, photo ->
+                vm.addQuestion(deck.id, questionText, options, correctIndex, photo)
                 showAddDialog = false
             }
         )
@@ -114,11 +124,13 @@ fun QuestionListScreen(
 @Composable
 private fun AddQuestionDialog(
     onDismiss: () -> Unit,
-    onCreate: (String, List<String>, Int) -> Unit
+    onCreate: (String, List<String>, Int, Uri?) -> Unit
 ) {
     var questionText by remember { mutableStateOf("") }
     val optionTexts = remember { mutableStateListOf("", "") }
     var correctIndex by remember { mutableStateOf(0) }
+    var photo by remember { mutableStateOf<Uri?>(null) }
+    var photoName by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -130,6 +142,12 @@ private fun AddQuestionDialog(
                     onValueChange = { questionText = it },
                     label = "Question",
                     modifier = Modifier.fillMaxWidth()
+                )
+                PhotoPickRow(
+                    label = "Photo",
+                    pickedName = photoName,
+                    onPicked = { uri, name -> photo = uri; photoName = name },
+                    onClear = { photo = null; photoName = null }
                 )
                 Text(
                     "Select the correct option",
@@ -164,7 +182,7 @@ private fun AddQuestionDialog(
         },
         confirmButton = {
             TextButton(onClick = {
-                onCreate(questionText, optionTexts.toList(), correctIndex)
+                onCreate(questionText, optionTexts.toList(), correctIndex, photo)
             }) { Text("Save") }
         },
         dismissButton = {

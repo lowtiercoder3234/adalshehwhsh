@@ -27,6 +27,7 @@ data class Question(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val deckId: Long,
     val questionText: String,
+    val questionImage: String? = null,
     val options: List<String>,
     val correctOptionIndex: Int,
     val easeFactor: Double = 2.5,

@@ -12,5 +12,7 @@ data class Folder(
     val name: String,
     // Default applied to new decks created inside this folder; each deck can override it.
     val defaultScoringEnabled: Boolean = true,
+    // Cover photo file name (see PhotoStore); null = the default folder icon.
+    val coverImage: String? = null,
     val createdAt: Long = System.currentTimeMillis()
 )

@@ -52,6 +52,14 @@ format is remembered.
   A `\` before a symbol types it literally. No letters A-E are written in the text; the quiz shows
   them and shuffles the choices every time a question appears.
 
+**Photos.** Cards can have a photo on the front and/or back, quiz questions one photo, and folders a
+cover photo (Folder Settings, or long-press a folder). When adding by hand use *Add photo*. In batch
+add, first tap *Pick photos* and select them all; then write their file names in the format with the
+optional placeholders `{frontphoto}` `{backphoto}` (cards) and `{photo}` (quiz), e.g.
+`{front}|{frontphoto}|{back}` and the line `Kucing|kucing.jpg|Cat`. Names ignore capitals and the
+extension may be left out. A name that isn't among the picked photos is reported and blocks saving.
+Photos are copied into the app (scaled to 1600 px) and removed again when their card, deck or folder is deleted.
+
 Example (defaults): `Capital of Spain?::<Madrid*,Paris,Rome>`
 
 Where: folder list -> *Batch Add Folders*; deck list -> *Batch Add Decks* and *Batch Add to Existing Deck*.

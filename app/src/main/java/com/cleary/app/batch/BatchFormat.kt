@@ -9,8 +9,9 @@ import com.cleary.app.data.DeckType
  * Everything that isn't a placeholder is a literal marker the parser looks for. Items are split
  * apart with a separator (`\n` means a new line, `\t` a tab; anything else is taken literally).
  *
- * Cards:  placeholders {front} {back}
- * Quiz:   placeholders {question} {choices}, and optionally {answer}.
+ * Cards:  placeholders {front} {back}, and optionally {frontphoto} {backphoto}.
+ * Quiz:   placeholders {question} {choices}, and optionally {answer} and {photo}.
+ *         A photo placeholder holds the name of a photo the user picked (e.g. kucing.jpg).
  *         Choices are split with the choice separator. The correct one is either marked with the
  *         correct-choice marker (e.g. `Paris*`), or, if the format has {answer}, named by that
  *         placeholder, written as the choice's number or its text.
@@ -19,9 +20,20 @@ import com.cleary.app.data.DeckType
  * contain the separator or the marker.
  */
 
-data class ParsedCard(val front: String, val back: String)
+/** [frontPhoto] / [backPhoto] / [questionPhoto] are photo names as written in the text; see [PhotoPool]. */
+data class ParsedCard(
+    val front: String,
+    val back: String,
+    val frontPhoto: String? = null,
+    val backPhoto: String? = null
+)
 
-data class ParsedQuestion(val questionText: String, val options: List<String>, val correctOptionIndex: Int)
+data class ParsedQuestion(
+    val questionText: String,
+    val options: List<String>,
+    val correctOptionIndex: Int,
+    val questionPhoto: String? = null
+)
 
 data class ParsedDeckBatch(
     val name: String,
@@ -53,8 +65,9 @@ object BatchFormat {
     private val placeholderRegex = Regex("\\{(\\w+)\\}")
 
     private val CARD_REQUIRED = setOf("front", "back")
+    private val CARD_OPTIONAL = setOf("frontphoto", "backphoto")
     private val QUIZ_REQUIRED = setOf("question", "choices")
-    private val QUIZ_OPTIONAL = setOf("answer")
+    private val QUIZ_OPTIONAL = setOf("answer", "photo")
 
     /** Turns the typed two-character `\n` and `\t` into a real new line / tab. */
     fun unescapeControl(raw: String): String = raw.replace("\\n", "\n").replace("\\t", "\t")
@@ -104,7 +117,7 @@ object BatchFormat {
         val lead = literals.first().trim()
         if (lead.isNotEmpty()) pattern.append(Regex.escape(lead)).append("\\s*")
         for (k in names.indices) {
-            pattern.append("(.+?)")
+            pattern.append("(.*?)")
             if (k < names.size - 1) {
                 pattern.append("\\s*").append(Regex.escape(literals[k + 1].trim())).append("\\s*")
             }
@@ -116,7 +129,7 @@ object BatchFormat {
         return Template(Regex(pattern.toString(), RegexOption.DOT_MATCHES_ALL), names) to null
     }
 
-    fun cardTemplateProblem(template: String): String? = compile(template, CARD_REQUIRED, emptySet()).second
+    fun cardTemplateProblem(template: String): String? = compile(template, CARD_REQUIRED, CARD_OPTIONAL).second
 
     fun quizTemplateProblem(template: String): String? = compile(template, QUIZ_REQUIRED, QUIZ_OPTIONAL).second
 
@@ -144,8 +157,12 @@ object BatchFormat {
 
     fun parseNames(text: String, separator: String): List<String> = splitItems(text, separator)
 
-    fun parseCards(text: String, config: BatchFormatConfig): ParseOutcome<ParsedCard> {
-        val (template, problem) = compile(config.cardTemplate, CARD_REQUIRED, emptySet())
+    fun parseCards(
+        text: String,
+        config: BatchFormatConfig,
+        photos: PhotoPool = PhotoPool.EMPTY
+    ): ParseOutcome<ParsedCard> {
+        val (template, problem) = compile(config.cardTemplate, CARD_REQUIRED, CARD_OPTIONAL)
         if (template == null) return ParseOutcome(emptyList(), listOf(problem ?: "Card format isn't valid"))
         separatorProblem(config.cardSeparator)?.let { return ParseOutcome(emptyList(), listOf(it)) }
 
@@ -160,16 +177,25 @@ object BatchFormat {
             val values = template.names.mapIndexed { k, name -> name to match.groupValues[k + 1].trim() }.toMap()
             val front = values["front"].orEmpty()
             val back = values["back"].orEmpty()
-            if (front.isEmpty() || back.isEmpty()) {
+            val frontPhoto = values["frontphoto"].orEmpty().ifEmpty { null }
+            val backPhoto = values["backphoto"].orEmpty().ifEmpty { null }
+            val missing = listOfNotNull(frontPhoto, backPhoto).firstOrNull { photos.find(it) == null }
+            if (missing != null) {
+                problems += "Item ${index + 1}: photo \"$missing\" isn't among the picked photos"
+            } else if ((front.isEmpty() && frontPhoto == null) || (back.isEmpty() && backPhoto == null)) {
                 problems += "Item ${index + 1} has an empty front or back"
             } else {
-                items += ParsedCard(front, back)
+                items += ParsedCard(front, back, frontPhoto, backPhoto)
             }
         }
         return ParseOutcome(items, problems)
     }
 
-    fun parseQuestions(text: String, config: BatchFormatConfig): ParseOutcome<ParsedQuestion> {
+    fun parseQuestions(
+        text: String,
+        config: BatchFormatConfig,
+        photos: PhotoPool = PhotoPool.EMPTY
+    ): ParseOutcome<ParsedQuestion> {
         val (template, problem) = compile(config.quizTemplate, QUIZ_REQUIRED, QUIZ_OPTIONAL)
         if (template == null) return ParseOutcome(emptyList(), listOf(problem ?: "Question format isn't valid"))
         separatorProblem(config.quizSeparator)?.let { return ParseOutcome(emptyList(), listOf(it)) }
@@ -192,7 +218,12 @@ object BatchFormat {
             }
             val values = template.names.mapIndexed { k, name -> name to match.groupValues[k + 1].trim() }.toMap()
             val question = values["question"].orEmpty()
-            if (question.isEmpty()) {
+            val photo = values["photo"].orEmpty().ifEmpty { null }
+            if (photo != null && photos.find(photo) == null) {
+                problems += "Item $number: photo \"$photo\" isn't among the picked photos"
+                return@forEachIndexed
+            }
+            if (question.isEmpty() && photo == null) {
                 problems += "Item $number has an empty question"
                 return@forEachIndexed
             }
@@ -224,7 +255,7 @@ object BatchFormat {
                 }
                 correct = list.marked
             }
-            items += ParsedQuestion(question, list.options, correct)
+            items += ParsedQuestion(question, list.options, correct, photo)
         }
         return ParseOutcome(items, problems)
     }
@@ -293,8 +324,14 @@ object BatchFormat {
     /** Two sample cards written in the current format, or null while the format isn't valid. */
     fun cardExample(config: BatchFormatConfig): String? {
         if (cardTemplateProblem(config.cardTemplate) != null || separatorProblem(config.cardSeparator) != null) return null
-        val one = render(config.cardTemplate, mapOf("front" to "Hello", "back" to "Hola"))
-        val two = render(config.cardTemplate, mapOf("front" to "Goodbye", "back" to "Adiós"))
+        val one = render(
+            config.cardTemplate,
+            mapOf("front" to "Hello", "back" to "Hola", "frontphoto" to "hello.jpg", "backphoto" to "hola.jpg")
+        )
+        val two = render(
+            config.cardTemplate,
+            mapOf("front" to "Goodbye", "back" to "Adiós", "frontphoto" to "bye.jpg", "backphoto" to "adios.jpg")
+        )
         return one + unescapeControl(config.cardSeparator) + two
     }
 
@@ -307,18 +344,18 @@ object BatchFormat {
         if (!usesAnswer && marker.isEmpty()) return null
         val separator = unescapeControl(config.choiceSeparator)
 
-        fun sample(question: String, options: List<String>, correct: Int): String {
+        fun sample(question: String, options: List<String>, correct: Int, photo: String): String {
             val choices = options.mapIndexed { k, option ->
                 if (!usesAnswer && k == correct) option + marker else option
             }.joinToString(separator)
             return render(
                 config.quizTemplate,
-                mapOf("question" to question, "choices" to choices, "answer" to (correct + 1).toString())
+                mapOf("question" to question, "choices" to choices, "answer" to (correct + 1).toString(), "photo" to "$photo.jpg")
             )
         }
 
-        val one = sample("Capital of Spain?", listOf("Madrid", "Paris", "Rome"), 0)
-        val two = sample("2 + 2 = ?", listOf("3", "4", "5"), 1)
+        val one = sample("Capital of Spain?", listOf("Madrid", "Paris", "Rome"), 0, "spain")
+        val two = sample("2 + 2 = ?", listOf("3", "4", "5"), 1, "math")
         return one + unescapeControl(config.quizSeparator) + two
     }
 }

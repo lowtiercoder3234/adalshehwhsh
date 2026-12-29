@@ -9,12 +9,20 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.cleary.app.batch.BatchFormat
 import com.cleary.app.batch.BatchFormatConfig
+import com.cleary.app.batch.PickedPhoto
+import com.cleary.app.batch.mergePhotos
+import com.cleary.app.photo.PhotoStore
+import com.cleary.app.ui.components.PillButton
+import com.cleary.app.ui.components.PillKind
 import com.cleary.app.ui.components.ClearyTextField
 import com.cleary.app.ui.components.clearyMuted
 import com.cleary.app.ui.components.glassSurface
@@ -64,7 +72,8 @@ internal fun CardFormatFields(config: BatchFormatConfig, onChange: (BatchFormatC
         placeholder = "({front})<{back}>",
         singleLine = true,
         isError = templateProblem != null,
-        supportingText = templateProblem ?: "Write one card with {front} and {back}, plus your own symbols",
+        supportingText = templateProblem
+            ?: "Write one card with {front} and {back}, plus your own symbols. Photos: {frontphoto} {backphoto}",
         modifier = Modifier.fillMaxWidth()
     )
     ClearyTextField(
@@ -93,7 +102,7 @@ internal fun QuizFormatFields(config: BatchFormatConfig, onChange: (BatchFormatC
         singleLine = true,
         isError = templateProblem != null,
         supportingText = templateProblem
-            ?: "Use {question} and {choices}. Add {answer} if the answer is written separately",
+            ?: "Use {question} and {choices}. Optional: {answer} if written separately, {photo} for a photo",
         modifier = Modifier.fillMaxWidth()
     )
     ClearyTextField(
@@ -149,6 +158,45 @@ internal fun ParseProblems(problems: List<String>) {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error
             )
+        }
+    }
+}
+
+/**
+ * Pick the photos the pasted text refers to. The text names them by file name (e.g. kucing.jpg),
+ * so pick them all here first.
+ */
+@Composable
+internal fun PhotoPoolCard(
+    photos: List<PickedPhoto>,
+    onChange: (List<PickedPhoto>) -> Unit,
+    topSpacing: Dp = 0.dp
+) {
+    val context = LocalContext.current
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
+        val added = uris.map { uri -> PickedPhoto(PhotoStore.displayName(context, uri) ?: "photo", uri.toString()) }
+        if (added.isNotEmpty()) onChange(mergePhotos(photos, added))
+    }
+    BatchCard("Photos", topSpacing = topSpacing) {
+        Text(
+            "Pick the photos your text uses, then write their file names in the photo spots of the format.",
+            style = MaterialTheme.typography.bodySmall,
+            color = clearyMuted()
+        )
+        if (photos.isNotEmpty()) {
+            Text(
+                "${photos.size} picked: " + photos.joinToString(", ") { it.name },
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 4
+            )
+        }
+        PillButton(
+            text = if (photos.isEmpty()) "Pick photos" else "Pick more photos",
+            onClick = { launcher.launch("image/*") },
+            kind = PillKind.Tonal
+        )
+        if (photos.isNotEmpty()) {
+            PillButton(text = "Clear photos", onClick = { onChange(emptyList()) }, kind = PillKind.Tonal)
         }
     }
 }

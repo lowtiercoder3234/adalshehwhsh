@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import com.cleary.app.MainViewModel
 import com.cleary.app.data.Deck
 import com.cleary.app.data.Question
+import com.cleary.app.ui.components.PhotoBlock
 import com.cleary.app.ui.components.ClearyPlainScreen
 import com.cleary.app.ui.components.ClearyProgressBar
 import com.cleary.app.ui.components.PillButton
@@ -141,11 +142,16 @@ private fun ColumnScope.QuizQuestionContent(
                 .glassSurface(RoundedCornerShape(ClearyRadius.xl))
                 .padding(20.dp)
         ) {
-            Text(
-                question.questionText,
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onSurface
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (question.questionImage != null) PhotoBlock(question.questionImage)
+                if (question.questionText.isNotEmpty()) {
+                    Text(
+                        question.questionText,
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            }
         }
 
         Spacer(Modifier.height(4.dp))

@@ -1,5 +1,7 @@
 package com.cleary.app.ui
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.AlertDialog
@@ -21,6 +23,7 @@ import com.cleary.app.ui.components.ClearyListScreen
 import com.cleary.app.ui.components.ClearyRow
 import com.cleary.app.ui.components.GroupCard
 import com.cleary.app.ui.components.GroupTextField
+import com.cleary.app.ui.components.PhotoTile
 import com.cleary.app.ui.components.SectionFooter
 import com.cleary.app.ui.components.SectionHeader
 
@@ -36,6 +39,9 @@ fun FolderSettingsScreen(
 
     var name by remember(current.id) { mutableStateOf(current.name) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
+    val coverLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) vm.setFolderCover(current, uri)
+    }
 
     ClearyListScreen(title = "Folder Settings", subtitle = current.name, onBack = onBack) {
         item { SectionHeader("Name") }
@@ -51,6 +57,25 @@ fun FolderSettingsScreen(
                 )
             }
         }
+
+        item { SectionHeader("Cover photo") }
+        item {
+            GroupCard {
+                if (current.coverImage != null) {
+                    ClearyRow(
+                        title = "Cover photo",
+                        leading = { PhotoTile(current.coverImage) },
+                        trailing = {
+                            TextButton(onClick = { vm.setFolderCover(current, null) }) { Text("Remove") }
+                        },
+                        onClick = { coverLauncher.launch("image/*") }
+                    )
+                } else {
+                    ClearyRow(title = "Choose cover photo", onClick = { coverLauncher.launch("image/*") })
+                }
+            }
+        }
+        item { SectionFooter("Shown instead of the folder icon in the folder list.") }
 
         item { Spacer(Modifier.height(24.dp)) }
         item {

@@ -15,6 +15,18 @@ interface CardDao {
     @Query("SELECT * FROM cards WHERE deckId = :deckId AND dueAt <= :now ORDER BY dueAt ASC")
     suspend fun getDueCards(deckId: Long, now: Long): List<Card>
 
+    @Query("SELECT frontImage FROM cards WHERE deckId = :deckId AND frontImage IS NOT NULL")
+    suspend fun frontImagesInDeck(deckId: Long): List<String>
+
+    @Query("SELECT backImage FROM cards WHERE deckId = :deckId AND backImage IS NOT NULL")
+    suspend fun backImagesInDeck(deckId: Long): List<String>
+
+    @Query("SELECT frontImage FROM cards WHERE deckId IN (SELECT id FROM decks WHERE folderId = :folderId) AND frontImage IS NOT NULL")
+    suspend fun frontImagesInFolder(folderId: Long): List<String>
+
+    @Query("SELECT backImage FROM cards WHERE deckId IN (SELECT id FROM decks WHERE folderId = :folderId) AND backImage IS NOT NULL")
+    suspend fun backImagesInFolder(folderId: Long): List<String>
+
     @Insert
     suspend fun insert(card: Card): Long
 

@@ -1,5 +1,6 @@
 package com.cleary.app.ui
 
+import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material.icons.Icons
@@ -26,6 +27,8 @@ import com.cleary.app.ui.components.ClearyListScreen
 import com.cleary.app.ui.components.ClearyRow
 import com.cleary.app.ui.components.ClearyTextField
 import com.cleary.app.ui.components.EmptyState
+import com.cleary.app.ui.components.PhotoPickRow
+import com.cleary.app.ui.components.PhotoTile
 import com.cleary.app.ui.components.PillButton
 import com.cleary.app.ui.components.clearyMuted
 import com.cleary.app.ui.components.groupedItems
@@ -44,6 +47,10 @@ fun CardListScreen(
     var showAddDialog by remember { mutableStateOf(false) }
     var front by remember { mutableStateOf("") }
     var back by remember { mutableStateOf("") }
+    var frontPhoto by remember { mutableStateOf<Uri?>(null) }
+    var frontPhotoName by remember { mutableStateOf<String?>(null) }
+    var backPhoto by remember { mutableStateOf<Uri?>(null) }
+    var backPhotoName by remember { mutableStateOf<String?>(null) }
 
     ClearyListScreen(
         title = deck.name,
@@ -78,9 +85,16 @@ fun CardListScreen(
             }
         } else {
             groupedItems(cards, key = { it.id }) { card ->
+                val image = card.frontImage ?: card.backImage
+                val thumb: (@Composable () -> Unit)? = if (image != null) {
+                    { PhotoTile(image) }
+                } else {
+                    null
+                }
                 ClearyRow(
-                    title = card.front,
-                    subtitle = card.back,
+                    title = card.front.ifEmpty { "Photo" },
+                    subtitle = card.back.ifEmpty { "Photo" },
+                    leading = thumb,
                     trailing = {
                         IconButton(onClick = { vm.deleteCard(card) }) {
                             Icon(Icons.Default.Delete, contentDescription = "Delete card", tint = clearyMuted())
@@ -98,14 +112,30 @@ fun CardListScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     ClearyTextField(value = front, onValueChange = { front = it }, label = "Front", modifier = Modifier.fillMaxWidth())
+                    PhotoPickRow(
+                        label = "Front photo",
+                        pickedName = frontPhotoName,
+                        onPicked = { uri, name -> frontPhoto = uri; frontPhotoName = name },
+                        onClear = { frontPhoto = null; frontPhotoName = null }
+                    )
                     ClearyTextField(value = back, onValueChange = { back = it }, label = "Back", modifier = Modifier.fillMaxWidth())
+                    PhotoPickRow(
+                        label = "Back photo",
+                        pickedName = backPhotoName,
+                        onPicked = { uri, name -> backPhoto = uri; backPhotoName = name },
+                        onClear = { backPhoto = null; backPhotoName = null }
+                    )
                 }
             },
             confirmButton = {
                 TextButton(onClick = {
-                    vm.addCard(deck.id, front, back)
+                    vm.addCard(deck.id, front, back, frontPhoto, backPhoto)
                     front = ""
                     back = ""
+                    frontPhoto = null
+                    frontPhotoName = null
+                    backPhoto = null
+                    backPhotoName = null
                     showAddDialog = false
                 }) { Text("Save") }
             },

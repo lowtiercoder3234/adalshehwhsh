@@ -38,6 +38,7 @@ import com.cleary.app.MainViewModel
 import com.cleary.app.data.Card
 import com.cleary.app.data.Deck
 import com.cleary.app.srs.Grade
+import com.cleary.app.ui.components.PhotoBlock
 import com.cleary.app.ui.components.ClearyPlainScreen
 import com.cleary.app.ui.components.ClearyProgressBar
 import com.cleary.app.ui.components.PillButton
@@ -135,12 +136,18 @@ private fun androidx.compose.foundation.layout.ColumnScope.ReviewCardContent(
         ) {
             Text("FRONT", style = MaterialTheme.typography.labelMedium, color = clearyMuted())
             Spacer(Modifier.height(8.dp))
-            Text(
-                card.front,
-                style = MaterialTheme.typography.displaySmall,
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center
-            )
+            if (card.frontImage != null) {
+                PhotoBlock(card.frontImage)
+                if (card.front.isNotEmpty()) Spacer(Modifier.height(12.dp))
+            }
+            if (card.front.isNotEmpty()) {
+                Text(
+                    card.front,
+                    style = MaterialTheme.typography.displaySmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Center
+                )
+            }
             if (showBack) {
                 Spacer(Modifier.height(24.dp))
                 Box(
@@ -152,12 +159,18 @@ private fun androidx.compose.foundation.layout.ColumnScope.ReviewCardContent(
                 Spacer(Modifier.height(24.dp))
                 Text("BACK", style = MaterialTheme.typography.labelMedium, color = clearyMuted())
                 Spacer(Modifier.height(8.dp))
-                Text(
-                    card.back,
-                    style = MaterialTheme.typography.headlineLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    textAlign = TextAlign.Center
-                )
+                if (card.backImage != null) {
+                    PhotoBlock(card.backImage)
+                    if (card.back.isNotEmpty()) Spacer(Modifier.height(12.dp))
+                }
+                if (card.back.isNotEmpty()) {
+                    Text(
+                        card.back,
+                        style = MaterialTheme.typography.headlineLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Center
+                    )
+                }
             }
         }
     }

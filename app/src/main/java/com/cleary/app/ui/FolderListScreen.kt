@@ -24,6 +24,7 @@ import com.cleary.app.ui.components.ClearyTextField
 import com.cleary.app.ui.components.EmptyState
 import com.cleary.app.ui.components.FolderIcon
 import com.cleary.app.ui.components.IconTile
+import com.cleary.app.ui.components.PhotoTile
 import com.cleary.app.ui.components.groupedItems
 
 @Composable
@@ -115,7 +116,9 @@ private fun FolderRow(vm: MainViewModel, folder: Folder, onClick: () -> Unit, on
     ClearyRow(
         title = folder.name,
         subtitle = "$deckCount deck${if (deckCount == 1) "" else "s"}",
-        leading = { IconTile(FolderIcon) },
+        leading = {
+            if (folder.coverImage != null) PhotoTile(folder.coverImage) else IconTile(FolderIcon)
+        },
         trailing = { Chevron() },
         onClick = onClick,
         onLongClick = onLongClick
