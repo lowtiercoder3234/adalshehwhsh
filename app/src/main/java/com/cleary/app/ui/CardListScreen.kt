@@ -67,9 +67,9 @@ fun CardListScreen(
         bottomBar = {
             ClearyActionBar {
                 PillButton(
-                    text = if (dueCount > 0) "Start review · $dueCount due" else "No cards due",
+                    text = if (dueCount > 0) "Start review · $dueCount due" else "Practice all cards",
                     onClick = onStartReview,
-                    enabled = dueCount > 0
+                    enabled = cards.isNotEmpty()
                 )
             }
         }

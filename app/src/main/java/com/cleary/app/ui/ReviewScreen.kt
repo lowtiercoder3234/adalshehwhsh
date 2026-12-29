@@ -65,11 +65,13 @@ fun ReviewScreen(
     var showBack by remember { mutableStateOf(false) }
     var totalReviewed by remember { mutableStateOf(0) }
     var remembered by remember { mutableStateOf(0) }
+    var practice by remember { mutableStateOf(false) }
 
     LaunchedEffect(deck.id) {
-        val due = vm.getDueCards(deck.id)
-        initialSize = due.size
-        queue = due
+        val session = vm.getSessionCards(deck.id)
+        practice = session.practice
+        initialSize = session.items.size
+        queue = session.items
     }
 
     ClearyPlainScreen(title = deck.name, onBack = onFinish) {
@@ -83,7 +85,7 @@ fun ReviewScreen(
 
             current == null -> SessionDone(
                 heading = if (totalReviewed == 0) "Nothing to review" else "All done",
-                detail = "No more cards are due in this deck.",
+                detail = if (practice) "You went through every card in this deck." else "No more cards are due in this deck.",
                 scoreText = if (deck.scoringEnabled && totalReviewed > 0) {
                     "$remembered of $totalReviewed remembered"
                 } else {
@@ -96,13 +98,22 @@ fun ReviewScreen(
             else -> {
                 val progress = if (initialSize > 0) totalReviewed.toFloat() / initialSize else 0f
                 ClearyProgressBar(progress)
+                if (practice) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "Practice · only cards you miss change your schedule",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = clearyMuted()
+                    )
+                }
                 Spacer(Modifier.height(16.dp))
                 ReviewCardContent(
                     card = current,
                     showBack = showBack,
                     onFlip = { showBack = true },
                     onGrade = { grade ->
-                        vm.gradeCard(current, grade)
+                        // In practice mode only a miss (Again) reschedules; everything else leaves it alone.
+                        if (!practice || grade == Grade.AGAIN) vm.gradeCard(current, grade)
                         totalReviewed += 1
                         if (grade == Grade.GOOD || grade == Grade.EASY) remembered += 1
                         showBack = false

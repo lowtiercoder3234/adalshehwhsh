@@ -43,6 +43,15 @@ class AppSettings(context: Context) {
         prefs.edit().putBoolean(KEY_ANIMATED, enabled).apply()
     }
 
+    /** What to call the user. Empty until they type it on the landing page. */
+    var userName by mutableStateOf(prefs.getString(KEY_USER_NAME, "") ?: "")
+        private set
+
+    fun updateUserName(name: String) {
+        userName = name.trim()
+        prefs.edit().putString(KEY_USER_NAME, userName).apply()
+    }
+
     /** How pasted text is read in Batch Add (the user's own delimiters). */
     var batchFormat by mutableStateOf(loadBatchFormat())
         private set
@@ -74,6 +83,7 @@ class AppSettings(context: Context) {
     }
 
     private companion object {
+        const val KEY_USER_NAME = "user_name"
         const val KEY_CARD_TEMPLATE = "batch_card_template"
         const val KEY_CARD_SEP = "batch_card_separator"
         const val KEY_QUIZ_TEMPLATE = "batch_quiz_template"

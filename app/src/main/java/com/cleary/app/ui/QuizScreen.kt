@@ -43,6 +43,7 @@ import com.cleary.app.ui.components.PhotoBlock
 import com.cleary.app.ui.components.ClearyPlainScreen
 import com.cleary.app.ui.components.ClearyProgressBar
 import com.cleary.app.ui.components.PillButton
+import com.cleary.app.ui.components.clearyMuted
 import com.cleary.app.ui.components.glassSurface
 import com.cleary.app.ui.theme.ClearyColors
 import com.cleary.app.ui.theme.ClearyRadius
@@ -65,11 +66,13 @@ fun QuizScreen(
     var correctCount by remember { mutableStateOf(0) }
     // Bumped every time a question is shown, so each showing gets its own random choice order.
     var presentation by remember { mutableStateOf(0) }
+    var practice by remember { mutableStateOf(false) }
 
     LaunchedEffect(deck.id) {
-        val due = vm.getDueQuestions(deck.id)
-        initialSize = due.size
-        queue = due
+        val session = vm.getSessionQuestions(deck.id)
+        practice = session.practice
+        initialSize = session.items.size
+        queue = session.items
     }
 
     ClearyPlainScreen(title = deck.name, onBack = onFinish) {
@@ -83,7 +86,7 @@ fun QuizScreen(
 
             current == null -> SessionDone(
                 heading = if (totalAnswered == 0) "Nothing to review" else "All done",
-                detail = "No more questions are due in this deck.",
+                detail = if (practice) "You went through every question in this deck." else "No more questions are due in this deck.",
                 scoreText = if (deck.scoringEnabled && totalAnswered > 0) {
                     "$correctCount of $totalAnswered correct"
                 } else {
@@ -96,6 +99,14 @@ fun QuizScreen(
             else -> {
                 val progress = if (initialSize > 0) totalAnswered.toFloat() / initialSize else 0f
                 ClearyProgressBar(progress)
+                if (practice) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "Practice · only questions you miss change your schedule",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = clearyMuted()
+                    )
+                }
                 Spacer(Modifier.height(16.dp))
                 // The answer stays tied to the choice itself (its index in the stored list), never to
                 // its position on screen, so shuffling can't change which choice is correct.
@@ -108,7 +119,8 @@ fun QuizScreen(
                         if (selectedIndex == null) {
                             selectedIndex = index
                             val isCorrect = index == current.correctOptionIndex
-                            vm.answerQuestion(current, isCorrect)
+                            // In practice mode only a wrong answer reschedules.
+                            if (!practice || !isCorrect) vm.answerQuestion(current, isCorrect)
                             totalAnswered += 1
                             if (isCorrect) correctCount += 1
                         }

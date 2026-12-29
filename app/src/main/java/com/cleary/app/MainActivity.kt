@@ -21,6 +21,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.unit.dp
+import com.cleary.app.ui.LandingScreen
+import com.cleary.app.ui.Sidebar
 import com.cleary.app.data.Deck
 import com.cleary.app.data.DeckType
 import com.cleary.app.data.Folder
@@ -42,6 +46,7 @@ import com.cleary.app.ui.QuizScreen
 import com.cleary.app.ui.ReviewScreen
 
 private sealed class Screen {
+    data object Landing : Screen()
     data object FolderList : Screen()
     data object Settings : Screen()
     data class FolderSettings(val folder: Folder) : Screen()
@@ -57,7 +62,8 @@ private sealed class Screen {
 
 /** Where the system back button / gesture goes from each screen (null = leave the app). */
 private fun Screen.parent(): Screen? = when (this) {
-    Screen.FolderList -> null
+    Screen.Landing -> null
+    Screen.FolderList -> Screen.Landing
     Screen.Settings -> Screen.FolderList
     is Screen.FolderSettings -> Screen.DeckList(folder)
     is Screen.DeckList -> Screen.FolderList
@@ -84,7 +90,8 @@ class MainActivity : ComponentActivity() {
                 ThemeMode.DARK -> true
             }
             ClearyTheme(darkTheme = dark, glass = settings.frostedGlass) {
-                var screen by remember { mutableStateOf<Screen>(Screen.FolderList) }
+                var screen by remember { mutableStateOf<Screen>(Screen.Landing) }
+                var sidebarOpen by remember { mutableStateOf(false) }
 
                 // Status/navigation bar icons must follow the app's theme, not just the system's.
                 DisposableEffect(dark) {
@@ -109,7 +116,7 @@ class MainActivity : ComponentActivity() {
                         animated = settings.animatedBackground
                     )
                     Surface(
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.fillMaxSize().blur(if (sidebarOpen) 18.dp else 0.dp),
                         color = Color.Transparent,
                         contentColor = MaterialTheme.colorScheme.onBackground
                     ) {
@@ -120,8 +127,15 @@ class MainActivity : ComponentActivity() {
 
                     Crossfade(targetState = screen, animationSpec = tween(180), label = "screen") { s ->
                         when (s) {
+                            is Screen.Landing -> LandingScreen(
+                                settings = settings,
+                                onContinue = { screen = Screen.FolderList }
+                            )
+
                             is Screen.FolderList -> FolderListScreen(
                                 vm = vm,
+                                userName = settings.userName,
+                                onOpenMenu = { sidebarOpen = true },
                                 onOpenFolder = { folder -> screen = Screen.DeckList(folder) },
                                 onOpenFolderSettings = { folder -> screen = Screen.FolderSettings(folder) },
                                 onBatchAddFolders = { screen = Screen.BatchAddFolders },
@@ -210,6 +224,17 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     }
+
+                    Sidebar(
+                        open = sidebarOpen,
+                        userName = settings.userName,
+                        onClose = { sidebarOpen = false },
+                        onHome = { screen = Screen.Landing },
+                        onFolders = { screen = Screen.FolderList },
+                        onSettings = { screen = Screen.Settings },
+                        onRename = { settings.updateUserName(it) }
+                    )
+                    BackHandler(enabled = sidebarOpen) { sidebarOpen = false }
                 }
             }
         }

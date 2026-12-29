@@ -206,7 +206,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    suspend fun getDueCards(deckId: Long): List<Card> = cardDao.getDueCards(deckId, System.currentTimeMillis())
+    /**
+     * The cards for a new session, in a fresh random order each time. Due cards come first; when
+     * nothing is due the whole deck is offered for practice instead (so reviewing is never locked).
+     */
+    suspend fun getSessionCards(deckId: Long): SessionCards<Card> {
+        val due = cardDao.getDueCards(deckId, System.currentTimeMillis())
+        return if (due.isNotEmpty()) SessionCards(due.shuffled(), false)
+        else SessionCards(cardDao.getAllCards(deckId).shuffled(), true)
+    }
 
     fun gradeCard(card: Card, grade: Grade) {
         viewModelScope.launch {
@@ -262,7 +270,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    suspend fun getDueQuestions(deckId: Long): List<Question> = questionDao.getDueQuestions(deckId, System.currentTimeMillis())
+    /** Same as [getSessionCards], for quiz questions. */
+    suspend fun getSessionQuestions(deckId: Long): SessionCards<Question> {
+        val due = questionDao.getDueQuestions(deckId, System.currentTimeMillis())
+        return if (due.isNotEmpty()) SessionCards(due.shuffled(), false)
+        else SessionCards(questionDao.getAllQuestions(deckId).shuffled(), true)
+    }
 
     /** Grades a question based on whether the selected option was correct, then reschedules via SM-2. */
     fun answerQuestion(question: Question, isCorrect: Boolean) {
@@ -281,3 +294,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 }
+
+/** Items for one session in random order; [practice] = nothing was due, so this is free practice. */
+class SessionCards<T>(val items: List<T>, val practice: Boolean)

@@ -98,3 +98,8 @@ app/src/main/java/com/cleary/app/
 - Images/audio on cards or questions
 - Cloze-deletion card type
 - Cloud sync
+
+## Sessions, landing page and menu
+
+- Every review/quiz session shuffles its order. When nothing is due the button becomes *Practice all*, so you can always repeat a deck; in practice mode only cards you miss (Again / a wrong answer) change the schedule.
+- The app opens on a landing page that asks for your name the first time. The menu button on the folder list opens a sidebar (half the screen) over a frosted, blurred layer; it has Home, Folders, Settings and *Edit name*.

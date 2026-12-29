@@ -67,9 +67,9 @@ fun QuestionListScreen(
         bottomBar = {
             ClearyActionBar {
                 PillButton(
-                    text = if (dueCount > 0) "Start quiz · $dueCount due" else "No questions due",
+                    text = if (dueCount > 0) "Start quiz · $dueCount due" else "Practice all questions",
                     onClick = onStartQuiz,
-                    enabled = dueCount > 0
+                    enabled = questions.isNotEmpty()
                 )
             }
         }
