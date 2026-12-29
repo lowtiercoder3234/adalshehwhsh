@@ -190,17 +190,20 @@ class MainActivity : ComponentActivity() {
 
                             is Screen.BatchAddFolders -> BatchAddFoldersScreen(
                                 vm = vm,
+                                settings = settings,
                                 onDone = { screen = Screen.FolderList }
                             )
 
                             is Screen.BatchAddDecks -> BatchAddDecksScreen(
                                 vm = vm,
+                                settings = settings,
                                 folder = s.folder,
                                 onDone = { screen = Screen.DeckList(s.folder) }
                             )
 
                             is Screen.BatchAddToExistingDeck -> BatchAddToExistingDeckScreen(
                                 vm = vm,
+                                settings = settings,
                                 folder = s.folder,
                                 onDone = { screen = Screen.DeckList(s.folder) }
                             )

@@ -1,5 +1,6 @@
 package com.cleary.app.ui
 
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -13,13 +14,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.cleary.app.MainViewModel
-import com.cleary.app.batch.CardDraft
-import com.cleary.app.batch.QuestionDraft
-import com.cleary.app.batch.removedAt
-import com.cleary.app.batch.replacedAt
+import com.cleary.app.batch.BatchFormat
 import com.cleary.app.data.Deck
 import com.cleary.app.data.DeckType
 import com.cleary.app.data.Folder
+import com.cleary.app.settings.AppSettings
+import com.cleary.app.ui.components.ClearyTextField
 import com.cleary.app.ui.components.Chevron
 import com.cleary.app.ui.components.ClearyActionBar
 import com.cleary.app.ui.components.ClearyListScreen
@@ -32,11 +32,12 @@ import com.cleary.app.ui.components.groupedItems
 
 /**
  * Step 1: pick which existing deck to add content to.
- * Step 2: fill in boxes (Front/Back for a card deck, Question/Choices for a quiz deck).
+ * Step 2: set the format boxes and paste the text.
  */
 @Composable
 fun BatchAddToExistingDeckScreen(
     vm: MainViewModel,
+    settings: AppSettings,
     folder: Folder,
     onDone: () -> Unit
 ) {
@@ -74,109 +75,68 @@ fun BatchAddToExistingDeckScreen(
                 }
             }
         }
-    } else if (deck.type == DeckType.CARD) {
-        CardsForm(vm = vm, deck = deck, onBack = { selectedDeck = null }, onDone = onDone)
     } else {
-        QuestionsForm(vm = vm, deck = deck, onBack = { selectedDeck = null }, onDone = onDone)
+        PasteForm(vm = vm, settings = settings, deck = deck, onBack = { selectedDeck = null }, onDone = onDone)
     }
 }
 
 @Composable
-private fun CardsForm(vm: MainViewModel, deck: Deck, onBack: () -> Unit, onDone: () -> Unit) {
-    var cards by rememberSaveable(deck.id) { mutableStateOf(listOf(CardDraft())) }
-    val ready = cards.mapNotNull { it.toParsed() }
-    val hasProblem = cards.any { it.problem() != null }
+private fun PasteForm(vm: MainViewModel, settings: AppSettings, deck: Deck, onBack: () -> Unit, onDone: () -> Unit) {
+    var text by rememberSaveable(deck.id) { mutableStateOf("") }
+    val config = settings.batchFormat
+    val isCards = deck.type == DeckType.CARD
+    val cards = if (isCards) BatchFormat.parseCards(text, config) else null
+    val questions = if (!isCards) BatchFormat.parseQuestions(text, config) else null
+    val count = cards?.items?.size ?: questions?.items?.size ?: 0
+    val problems = cards?.problems ?: questions?.problems ?: emptyList()
+    val noun = if (isCards) "card" else "question"
 
     ClearyListScreen(
         title = deck.name,
-        subtitle = "Add cards",
+        subtitle = if (isCards) "Add cards" else "Add questions",
         onBack = onBack,
         bottomBar = {
             ClearyActionBar {
-                if (hasProblem) FormProblemNote()
+                if (problems.isNotEmpty() && text.isNotBlank()) {
+                    Text(
+                        "Fix the highlighted parts to continue.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(bottom = 8.dp)
+                    )
+                }
                 PillButton(
-                    text = "Add ${ready.size} card${if (ready.size == 1) "" else "s"}",
+                    text = "Add $count $noun${if (count == 1) "" else "s"}",
                     onClick = {
-                        vm.addParsedCards(deck.id, ready)
+                        if (cards != null) vm.addParsedCards(deck.id, cards.items)
+                        if (questions != null) vm.addParsedQuestions(deck.id, questions.items)
                         onDone()
                     },
-                    enabled = ready.isNotEmpty() && !hasProblem
+                    enabled = count > 0 && problems.isEmpty()
                 )
             }
         }
     ) {
-        cards.forEachIndexed { index, card ->
-            item(key = "card-$index") {
-                EntryCard(
-                    title = "Card ${index + 1}",
-                    topSpacing = if (index == 0) 0.dp else 10.dp,
-                    onRemove = if (cards.size > 1) {
-                        { cards = cards.removedAt(index) }
-                    } else {
-                        null
-                    }
-                ) {
-                    CardEntryFields(card) { updated -> cards = cards.replacedAt(index) { updated } }
+        item(key = "format") {
+            BatchCard(if (isCards) "Card format" else "Quiz format") {
+                if (isCards) {
+                    CardFormatFields(config) { settings.updateBatchFormat(it) }
+                } else {
+                    QuizFormatFields(config) { settings.updateBatchFormat(it) }
                 }
             }
         }
-        item(key = "add") {
-            AddEntryButton("Add card", topSpacing = 10.dp) { cards = cards + CardDraft() }
-        }
-    }
-}
-
-@Composable
-private fun QuestionsForm(vm: MainViewModel, deck: Deck, onBack: () -> Unit, onDone: () -> Unit) {
-    var questions by rememberSaveable(deck.id) { mutableStateOf(listOf(QuestionDraft())) }
-    val ready = questions.mapNotNull { it.toParsed() }
-    val hasProblem = questions.any { it.problem() != null }
-
-    ClearyListScreen(
-        title = deck.name,
-        subtitle = "Add questions",
-        onBack = onBack,
-        bottomBar = {
-            ClearyActionBar {
-                if (hasProblem) FormProblemNote()
-                PillButton(
-                    text = "Add ${ready.size} question${if (ready.size == 1) "" else "s"}",
-                    onClick = {
-                        vm.addParsedQuestions(deck.id, ready)
-                        onDone()
-                    },
-                    enabled = ready.isNotEmpty() && !hasProblem
+        item(key = "text") {
+            BatchCard("Paste here", topSpacing = 16.dp) {
+                ClearyTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    label = "Paste ${noun}s here",
+                    supportingText = "$count $noun${if (count == 1) "" else "s"} found",
+                    modifier = Modifier.fillMaxWidth()
                 )
+                if (text.isNotBlank()) ParseProblems(problems)
             }
-        }
-    ) {
-        questions.forEachIndexed { index, question ->
-            item(key = "question-$index") {
-                EntryCard(
-                    title = "Question ${index + 1}",
-                    topSpacing = if (index == 0) 0.dp else 10.dp,
-                    onRemove = if (questions.size > 1) {
-                        { questions = questions.removedAt(index) }
-                    } else {
-                        null
-                    }
-                ) {
-                    QuestionEntryFields(question) { updated -> questions = questions.replacedAt(index) { updated } }
-                }
-            }
-        }
-        item(key = "add") {
-            AddEntryButton("Add question", topSpacing = 10.dp) { questions = questions + QuestionDraft() }
         }
     }
-}
-
-@Composable
-private fun FormProblemNote() {
-    Text(
-        "Fix the highlighted boxes to continue.",
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.error,
-        modifier = Modifier.padding(bottom = 8.dp)
-    )
 }

@@ -12,12 +12,33 @@ android {
         applicationId = "com.cleary.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 1
+        // Android only installs an update if versionCode goes up, so let CI count builds.
+        versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
         versionName = "1.0"
     }
 
+    // Android only updates an app in place when the new APK has the same signature as the installed
+    // one. Without a fixed key every CI run signs with a fresh random debug key, so each build
+    // looks like a different app and can only be installed after uninstalling. CI provides the
+    // same keystore every time through these variables (see .github/workflows/build.yml).
+    val keystorePath: String? = System.getenv("KEYSTORE_PATH")
+    signingConfigs {
+        if (keystorePath != null && File(keystorePath).exists()) {
+            create("cleary") {
+                storeFile = File(keystorePath)
+                storePassword = System.getenv("KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("KEY_ALIAS")
+                keyPassword = System.getenv("KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
+        debug {
+            signingConfigs.findByName("cleary")?.let { signingConfig = it }
+        }
         release {
+            signingConfigs.findByName("cleary")?.let { signingConfig = it }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(

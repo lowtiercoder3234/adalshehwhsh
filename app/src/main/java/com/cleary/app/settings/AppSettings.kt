@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.cleary.app.batch.BatchFormatConfig
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
@@ -42,7 +43,44 @@ class AppSettings(context: Context) {
         prefs.edit().putBoolean(KEY_ANIMATED, enabled).apply()
     }
 
+    /** How pasted text is read in Batch Add (the user's own delimiters). */
+    var batchFormat by mutableStateOf(loadBatchFormat())
+        private set
+
+    fun updateBatchFormat(config: BatchFormatConfig) {
+        batchFormat = config
+        prefs.edit()
+            .putString(KEY_CARD_TEMPLATE, config.cardTemplate)
+            .putString(KEY_CARD_SEP, config.cardSeparator)
+            .putString(KEY_QUIZ_TEMPLATE, config.quizTemplate)
+            .putString(KEY_QUIZ_SEP, config.quizSeparator)
+            .putString(KEY_CHOICE_SEP, config.choiceSeparator)
+            .putString(KEY_MARKER, config.correctMarker)
+            .putString(KEY_FOLDER_SEP, config.folderSeparator)
+            .apply()
+    }
+
+    private fun loadBatchFormat(): BatchFormatConfig {
+        val d = BatchFormatConfig()
+        return BatchFormatConfig(
+            cardTemplate = prefs.getString(KEY_CARD_TEMPLATE, d.cardTemplate) ?: d.cardTemplate,
+            cardSeparator = prefs.getString(KEY_CARD_SEP, d.cardSeparator) ?: d.cardSeparator,
+            quizTemplate = prefs.getString(KEY_QUIZ_TEMPLATE, d.quizTemplate) ?: d.quizTemplate,
+            quizSeparator = prefs.getString(KEY_QUIZ_SEP, d.quizSeparator) ?: d.quizSeparator,
+            choiceSeparator = prefs.getString(KEY_CHOICE_SEP, d.choiceSeparator) ?: d.choiceSeparator,
+            correctMarker = prefs.getString(KEY_MARKER, d.correctMarker) ?: d.correctMarker,
+            folderSeparator = prefs.getString(KEY_FOLDER_SEP, d.folderSeparator) ?: d.folderSeparator
+        )
+    }
+
     private companion object {
+        const val KEY_CARD_TEMPLATE = "batch_card_template"
+        const val KEY_CARD_SEP = "batch_card_separator"
+        const val KEY_QUIZ_TEMPLATE = "batch_quiz_template"
+        const val KEY_QUIZ_SEP = "batch_quiz_separator"
+        const val KEY_CHOICE_SEP = "batch_choice_separator"
+        const val KEY_MARKER = "batch_correct_marker"
+        const val KEY_FOLDER_SEP = "batch_folder_separator"
         const val KEY_THEME = "theme_mode"
         const val KEY_GLASS = "frosted_glass"
         const val KEY_ANIMATED = "animated_background"

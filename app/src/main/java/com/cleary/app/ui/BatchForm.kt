@@ -6,37 +6,26 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.cleary.app.batch.BatchFormat
-import com.cleary.app.batch.CardDraft
-import com.cleary.app.batch.ChoicesResult
-import com.cleary.app.batch.QuestionDraft
+import com.cleary.app.batch.BatchFormatConfig
 import com.cleary.app.ui.components.ClearyTextField
-import com.cleary.app.ui.components.PillButton
-import com.cleary.app.ui.components.PillKind
 import com.cleary.app.ui.components.clearyMuted
 import com.cleary.app.ui.components.glassSurface
 import com.cleary.app.ui.theme.ClearyRadius
 
-/* Pieces shared by the three batch-add forms. */
+/* Pieces shared by the batch-add screens. */
 
-/** A glass card holding one entry (a card, a question, a deck...) with an optional remove button. */
+/** A glass card with a small heading. */
 @Composable
-internal fun EntryCard(
+internal fun BatchCard(
     title: String,
-    onRemove: (() -> Unit)?,
     topSpacing: Dp = 0.dp,
     content: @Composable ColumnScope.() -> Unit
 ) {
@@ -49,82 +38,117 @@ internal fun EntryCard(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                title,
-                style = MaterialTheme.typography.titleSmall,
-                color = clearyMuted(),
-                modifier = Modifier.weight(1f)
-            )
-            if (onRemove != null) {
-                IconButton(onClick = onRemove, modifier = Modifier.size(32.dp)) {
-                    Icon(Icons.Default.Close, contentDescription = "Remove", tint = clearyMuted())
-                }
-            }
-        }
+        Text(title, style = MaterialTheme.typography.titleSmall, color = clearyMuted())
         content()
     }
 }
 
-/** Full-width soft button that adds another entry to a form. */
 @Composable
-internal fun AddEntryButton(text: String, topSpacing: Dp = 0.dp, onClick: () -> Unit) {
-    PillButton(
-        text = text,
-        onClick = onClick,
-        kind = PillKind.Tonal,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = topSpacing)
+private fun ExampleBlock(example: String?) {
+    Text(
+        if (example == null) "Fix the boxes above to see an example." else "Example:\n$example",
+        style = MaterialTheme.typography.bodySmall,
+        color = clearyMuted()
     )
 }
 
-/** The two boxes of a flashcard. */
+/** The boxes that set how a pasted list of flashcards is read. */
 @Composable
-internal fun CardEntryFields(draft: CardDraft, onChange: (CardDraft) -> Unit) {
-    val problem = draft.problem()
+internal fun CardFormatFields(config: BatchFormatConfig, onChange: (BatchFormatConfig) -> Unit) {
+    val templateProblem = BatchFormat.cardTemplateProblem(config.cardTemplate)
+    val separatorProblem = BatchFormat.separatorProblem(config.cardSeparator)
     ClearyTextField(
-        value = draft.front,
-        onValueChange = { onChange(draft.copy(front = it)) },
-        label = "Front",
-        isError = problem == "Fill in the front",
-        supportingText = if (problem == "Fill in the front") problem else null,
+        value = config.cardTemplate,
+        onValueChange = { onChange(config.copy(cardTemplate = it)) },
+        label = "Card format",
+        placeholder = "({front})<{back}>",
+        singleLine = true,
+        isError = templateProblem != null,
+        supportingText = templateProblem ?: "Write one card with {front} and {back}, plus your own symbols",
         modifier = Modifier.fillMaxWidth()
     )
     ClearyTextField(
-        value = draft.back,
-        onValueChange = { onChange(draft.copy(back = it)) },
-        label = "Back",
-        isError = problem == "Fill in the back",
-        supportingText = if (problem == "Fill in the back") problem else null,
+        value = config.cardSeparator,
+        onValueChange = { onChange(config.copy(cardSeparator = it)) },
+        label = "Between cards",
+        placeholder = "\\n",
+        singleLine = true,
+        isError = separatorProblem != null,
+        supportingText = separatorProblem ?: "\\n = new line, or a symbol such as , or ;",
         modifier = Modifier.fillMaxWidth()
     )
+    ExampleBlock(BatchFormat.cardExample(config))
 }
 
-/** The two boxes of a quiz question: the question, and its choices as `<a, b*, c>`. */
+/** The boxes that set how a pasted list of quiz questions is read. */
 @Composable
-internal fun QuestionEntryFields(draft: QuestionDraft, onChange: (QuestionDraft) -> Unit) {
-    val missingQuestion = draft.problem() == "Write the question"
-    val choicesResult = if (draft.choices.isBlank()) null else BatchFormat.parseChoices(draft.choices)
+internal fun QuizFormatFields(config: BatchFormatConfig, onChange: (BatchFormatConfig) -> Unit) {
+    val templateProblem = BatchFormat.quizTemplateProblem(config.quizTemplate)
+    val usesAnswer = BatchFormat.quizUsesAnswer(config.quizTemplate)
+    ClearyTextField(
+        value = config.quizTemplate,
+        onValueChange = { onChange(config.copy(quizTemplate = it)) },
+        label = "Question format",
+        placeholder = "{question}::<{choices}>",
+        singleLine = true,
+        isError = templateProblem != null,
+        supportingText = templateProblem
+            ?: "Use {question} and {choices}. Add {answer} if the answer is written separately",
+        modifier = Modifier.fillMaxWidth()
+    )
+    ClearyTextField(
+        value = config.quizSeparator,
+        onValueChange = { onChange(config.copy(quizSeparator = it)) },
+        label = "Between questions",
+        placeholder = "\\n",
+        singleLine = true,
+        isError = BatchFormat.separatorProblem(config.quizSeparator) != null,
+        supportingText = BatchFormat.separatorProblem(config.quizSeparator) ?: "\\n = new line",
+        modifier = Modifier.fillMaxWidth()
+    )
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        ClearyTextField(
+            value = config.choiceSeparator,
+            onValueChange = { onChange(config.copy(choiceSeparator = it)) },
+            label = "Between choices",
+            singleLine = true,
+            isError = BatchFormat.separatorProblem(config.choiceSeparator) != null,
+            modifier = Modifier.weight(1f)
+        )
+        if (!usesAnswer) {
+            ClearyTextField(
+                value = config.correctMarker,
+                onValueChange = { onChange(config.copy(correctMarker = it)) },
+                label = "Correct mark",
+                singleLine = true,
+                isError = BatchFormat.unescapeControl(config.correctMarker).isEmpty(),
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+    Text(
+        if (usesAnswer) "The answer is its number (1, 2, 3...) or its text."
+        else "Put the correct mark right after the correct choice. Use \\ before a symbol to type it literally.",
+        style = MaterialTheme.typography.bodySmall,
+        color = clearyMuted()
+    )
+    ExampleBlock(BatchFormat.quizExample(config))
+}
 
-    ClearyTextField(
-        value = draft.question,
-        onValueChange = { onChange(draft.copy(question = it)) },
-        label = "Question",
-        isError = missingQuestion,
-        supportingText = if (missingQuestion) "Write the question" else null,
-        modifier = Modifier.fillMaxWidth()
-    )
-    ClearyTextField(
-        value = draft.choices,
-        onValueChange = { onChange(draft.copy(choices = it)) },
-        label = "Choices",
-        placeholder = "<Madrid, Paris*, Rome>",
-        isError = choicesResult is ChoicesResult.Error,
-        supportingText = when (choicesResult) {
-            is ChoicesResult.Ok ->
-                "${choicesResult.options.size} choices · correct: ${choicesResult.options[choicesResult.correctIndex]}"
-            is ChoicesResult.Error -> choicesResult.message
-            null -> "Separate with commas and put * after the correct one"
-        },
-        modifier = Modifier.fillMaxWidth()
-    )
+/** Shows what went wrong while reading the pasted text (first few only). */
+@Composable
+internal fun ParseProblems(problems: List<String>) {
+    if (problems.isEmpty()) return
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        problems.take(4).forEach {
+            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        }
+        if (problems.size > 4) {
+            Text(
+                "…and ${problems.size - 4} more",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error
+            )
+        }
+    }
 }

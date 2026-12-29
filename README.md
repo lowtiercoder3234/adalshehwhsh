@@ -40,32 +40,22 @@ for the implementation, and `ui/components/` for the reusable pieces (`ClearyFab
 
 ## Batch add
 
-Batch add is a form: every item is a set of fill-in boxes, and you can add as many items as you like
-before saving. Boxes you leave completely empty are skipped; a half-filled item is highlighted and
-blocks saving until it's fixed.
+Batch add is **paste text + a format you set yourself**. In the format boxes you write one item as a
+template using placeholders, plus your own symbols; the app then reads the pasted text with it. The
+format is remembered.
 
-**From the home screen (folder list):**
-- *New Folder* — create one folder by name.
-- *Batch Add Folders* — one box per folder name; "Add another folder" for more.
+- Card: `{front}` and `{back}`, e.g. `({front})<{back}>` or `{front}::{back}`.
+- Quiz: `{question}` and `{choices}`, e.g. `{question}::<{choices}>`. Add `{answer}` if the answer is
+  written separately (its number or its text).
+- *Between cards / questions / folders*: what separates items. `\n` = new line, or a symbol like `,` or `;`.
+- *Between choices* (default `,`) and *Correct mark* (default `*`, put right after the correct choice).
+  A `\` before a symbol types it literally. No letters A-E are written in the text; the quiz shows
+  them and shuffles the choices every time a question appears.
 
-**Inside a folder (deck list):**
-- *New Deck* — create a single card deck or quiz deck.
-- *Batch Add Decks* — each deck has a name box, a Cards/Quiz switch and its own entries.
-- *Batch Add to Existing Deck* — pick a deck, then fill in entries that match its type.
+Example (defaults): `Capital of Spain?::<Madrid*,Paris,Rome>`
 
-### Card entries
-Two boxes: **Front** and **Back**.
-
-### Quiz entries
-Two boxes: **Question** and **Choices**. Write the choices separated by commas, optionally inside
-`<` `>`, and put `*` after the correct one:
-```
-<Madrid, Paris*, Rome, Lisbon>
-```
-No letters in the box — the quiz adds A, B, C... itself, and shuffles the order of the choices
-every time a question is shown. The correct answer is tied to the choice, not its position.
-To use a literal comma, `*`, `<` or `>` inside a choice, put a backslash before it (`\,`).
-
+Where: folder list -> *Batch Add Folders*; deck list -> *Batch Add Decks* and *Batch Add to Existing Deck*.
+Wrong lines are listed under the box and block saving until fixed.
 
 ## Build
 
@@ -84,7 +74,7 @@ To use a literal comma, `*`, `<` or `>` inside a choice, put a backslash before 
 app/src/main/java/com/cleary/app/
 ├── data/        # Folder, Deck, Card, Question entities; DAOs; Room database
 ├── srs/         # Generic SM-2 scheduler (Sm2.kt), shared by cards and quiz questions
-├── batch/       # BatchFormat.kt — parsers for the batch-add text formats
+├── batch/       # BatchFormat.kt — parser for the user-defined batch-add formats
 ├── ui/
 │   ├── theme/   # Color.kt, Shape.kt, Type.kt, Theme.kt — the design system
 │   ├── components/ # Reusable pieces (ClearyFab)
